@@ -1,6 +1,6 @@
 {
   "name": "@mosaic-home/capacitor-home-assistant",
-  "version": "0.1.3",
+  "version": "0.1.5",
   "description": "Capacitor plugin for Home Assistant apps on Android: Home Assistant's login page, Keystore token storage, mDNS discovery, native HTTP, and a REST client for native code (widgets, services).",
   "license": "Apache-2.0",
   "type": "module",
