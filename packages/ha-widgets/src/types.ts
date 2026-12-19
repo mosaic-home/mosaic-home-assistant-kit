@@ -43,7 +43,8 @@ export type Need =
   /** The assistant's last answer for this widget (kept by the renderer), as `responses.answer`. */
   | { kind: 'answer' }
   /**
-   * A Jinja template rendered by Home Assistant, unchanged (REST `POST /api/template`, WebSocket `render_template`),
+   * A Jinja template rendered by Home Assistant, unchanged (WebSocket `render_template`, which works for every user;
+   * REST `POST /api/template` renders for administrators only),
    * by `id`: `responses[id]` is a `TemplateResult`.
    */
   | { kind: 'template'; id: string; template: string };

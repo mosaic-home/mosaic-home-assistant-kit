@@ -212,30 +212,59 @@ public final class HaRest {
         }
     }
 
-    /** POST /api/template: a Jinja template rendered by Home Assistant, sent unchanged. */
+    /**
+     * A Jinja template rendered by Home Assistant, sent unchanged, over the WebSocket API (`render_template`, the
+     * first result only; {@link TemplateReply} reads the answer). Home Assistant renders templates over REST
+     * (POST /api/template) for administrators only, over the WebSocket for every user.
+     */
     public static Rendered renderTemplate(Session session, String template) throws Failure {
-        Response response;
+        String url = webSocketUrl(session);
+        if (url == null) throw new Failure("Can't reach Home Assistant", false);
         try {
-            response = request("POST", session.baseUrl + "/api/template", "application/json",
-                    new JSONObject().put("template", template).toString(), session.token, 8_000);
+            try (WebSocketClient client = WebSocketClient.open(url, 8_000, 10_000)) {
+                JSONObject hello = new JSONObject(text(client.receive()));
+                if (!"auth_required".equals(hello.optString("type"))) throw new Failure("Home Assistant sent something unexpected", false);
+                // The token goes only to this socket, at the base it was issued for (webSocketUrl).
+                client.send(new JSONObject().put("type", "auth").put("access_token", session.token).toString());
+                JSONObject auth = new JSONObject(text(client.receive()));
+                if ("auth_invalid".equals(auth.optString("type"))) throw new Failure("Open the app to sign in again", true);
+                if (!"auth_ok".equals(auth.optString("type"))) throw new Failure("Home Assistant sent something unexpected", false);
+                client.send(new JSONObject().put("id", 1).put("type", "render_template").put("template", template)
+                        .put("report_errors", true).toString());
+                while (true) {
+                    JSONObject message = new JSONObject(text(client.receive()));
+                    JSONObject error = message.optJSONObject("error");
+                    JSONObject event = message.optJSONObject("event");
+                    Object result = event == null ? null : event.opt("result");
+                    TemplateReply reply = TemplateReply.of(message.optInt("id"), 1, message.optString("type"), message.optBoolean("success"),
+                            error == null ? null : error.optString("code"), error == null ? null : error.optString("message"),
+                            event == null || !event.has("error") ? null : event.optString("error"),
+                            event == null ? null : event.optString("level", null),
+                            result == null || result == JSONObject.NULL ? null : result.toString());
+                    switch (reply.kind) {
+                        case TEXT:
+                            return new Rendered(reply.text, null);
+                        case ERROR:
+                            return new Rendered(null, reply.text);
+                        case UNAUTHORIZED:
+                            throw new Failure("Open the app to sign in again", true);
+                        default:
+                            break;
+                    }
+                }
+            }
+        } catch (Failure failure) {
+            throw failure;
         } catch (java.net.SocketTimeoutException e) {
             throw new Failure("Home Assistant took too long", false);
         } catch (Exception e) {
             throw new Failure("Can't reach Home Assistant", false);
         }
-        if (response.status == 401) throw new Failure("Open the app to sign in again", true);
-        if (response.status == 400) {
-            // The body is {"message": "Error rendering template: …"}.
-            String message = response.body;
-            try {
-                message = new JSONObject(response.body).optString("message", response.body);
-            } catch (Exception ignored) {
-                // Plain text: keep it as it is.
-            }
-            return new Rendered(null, message);
-        }
-        if (response.status >= 400) throw new Failure("Home Assistant answered " + response.status, false);
-        return new Rendered(response.body, null);
+    }
+
+    private static String text(String message) throws Failure {
+        if (message == null) throw new Failure("Can't reach Home Assistant", false);
+        return message;
     }
 
     /** POST /api/services/&lt;domain&gt;/&lt;service&gt;. */

@@ -1,6 +1,7 @@
 // Compiles and runs the dependency-free Java checks (needs a JDK on the path): the token scope, the
-// WebSocket client, the widget sizing rules against the cases the TypeScript tests share, and the live
-// update rules (which widgets a change affects, tap bursts, reconnect backoff, when live mode runs).
+// WebSocket client, how a template answer on the WebSocket is read, the widget sizing rules against the cases
+// the TypeScript tests share, and the live update rules (which widgets a change affects, tap bursts, reconnect
+// backoff, when live mode runs).
 // Not part of `npm run check`, which must pass without a JDK; CI and maintainers run `npm run test:java`.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -22,6 +23,11 @@ const checks: { sources: string[]; main: string; args: string[] }[] = [
   {
     sources: [join(ha, 'main', 'java', haPkg, 'TokenScope.java'), join(ha, 'main', 'java', haPkg, 'WsFrames.java'), join(ha, 'main', 'java', haPkg, 'WebSocketClient.java'), join(ha, 'test', 'java', haPkg, 'WebSocketCheck.java')],
     main: 'dev.mosaichome.ha.WebSocketCheck',
+    args: [],
+  },
+  {
+    sources: [join(ha, 'main', 'java', haPkg, 'TemplateReply.java'), join(ha, 'test', 'java', haPkg, 'TemplateReplyCheck.java')],
+    main: 'dev.mosaichome.ha.TemplateReplyCheck',
     args: [],
   },
   {
