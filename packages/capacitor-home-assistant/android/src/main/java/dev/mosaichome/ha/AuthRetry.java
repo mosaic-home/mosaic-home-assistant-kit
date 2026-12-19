@@ -43,13 +43,18 @@ public final class AuthRetry {
         String token(boolean fresh) throws Exception;
     }
 
-    /** Runs the call; on a 401, once more with a fresh token. A second 401 is {@link SignedOut}. */
+    /**
+     * Runs the call; on a 401, once more with a fresh token. A second 401 is {@link SignedOut}, and so is a first
+     * 401 when no different token can be had (a long-lived token, or no refresh token): asking again with the
+     * token Home Assistant just refused would only count as one more failed login there.
+     */
     public static <T> T run(Tokens tokens, Call<T> call) throws Exception {
         String token = tokens.token(false);
         try {
             return call.run(token);
         } catch (Unauthorized first) {
             String fresh = tokens.token(true);
+            if (fresh == null || fresh.equals(token)) throw new SignedOut();
             try {
                 return call.run(fresh);
             } catch (Unauthorized second) {
@@ -66,5 +71,25 @@ public final class AuthRetry {
     public static boolean refreshRejected(int status, String body) {
         if (status != 400 && status != 401) return false;
         return body != null && body.matches("(?s)\\s*\\{.*\"error\"\\s*:\\s*\"invalid_grant\".*\\}\\s*");
+    }
+
+    /**
+     * A fingerprint of the sign-in that Home Assistant turned down, kept so that nothing calls Home Assistant
+     * with it again: the refresh token's (it outlives every access token refreshed from it), or for a long-lived
+     * token or a sign-in without a refresh token, the access token's. A new sign-in has a different fingerprint,
+     * so it clears the mark by itself. SHA-256 in hex; the token itself is never kept twice.
+     */
+    public static String signInMark(String kind, String accessToken, String refreshToken) {
+        boolean refreshable = !"llat".equals(kind) && refreshToken != null && !refreshToken.isEmpty();
+        String credential = refreshable ? "refresh:" + refreshToken : "access:" + (accessToken == null ? "" : accessToken);
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(credential.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte b : digest) hex.append(String.format("%02x", b & 0xff));
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

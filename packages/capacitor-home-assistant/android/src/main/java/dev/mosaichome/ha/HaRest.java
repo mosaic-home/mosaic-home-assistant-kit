@@ -145,9 +145,9 @@ public final class HaRest {
     }
 
     /**
-     * A valid access token for the account, refreshed and stored when it is about to expire. When Home Assistant
-     * refuses the refresh, the stored token is returned as it is: the call made with it then meets Home
-     * Assistant's 401, and only that (twice, see {@link AuthRetry}) counts as signed out.
+     * A valid access token for the account, refreshed and stored when it is about to expire. Home Assistant
+     * refusing the refresh (`invalid_grant`) is final: the account is marked signed out at once and no call is
+     * made with the expired token.
      */
     public static String accessToken(Context context, String accountId, String baseUrl, String clientId) throws Failure {
         JSONObject tokens = storedTokens(context, accountId);
@@ -158,17 +158,45 @@ public final class HaRest {
         try {
             return refreshedToken(context, accountId, baseUrl, clientId);
         } catch (AuthRetry.SignedOut refused) {
-            return access;
+            markSignedOut(context, accountId);
+            throw new Failure(SIGN_IN_AGAIN, true);
         }
     }
 
+    private static final String SIGN_IN_AGAIN = "Open the app to sign in again";
+
+    /**
+     * The account's stored tokens. A sign-in Home Assistant already turned down is refused here, before any
+     * request: every later refresh, tap or live connection would otherwise count as another failed login on the
+     * server (which can ban the phone's address). Signing in again in the app stores new tokens and lifts it.
+     */
     private static JSONObject storedTokens(Context context, String accountId) throws Failure {
         String raw = SecureStore.get(context, "tokens." + accountId);
         if (raw == null) throw new Failure("Open the app to sign in", true);
+        JSONObject tokens;
         try {
-            return new JSONObject(raw);
+            tokens = new JSONObject(raw);
         } catch (Exception e) {
             throw new Failure("Open the app to sign in", true);
+        }
+        String mark = SecureStore.get(context, "signedout." + accountId);
+        if (mark != null && mark.equals(markOf(tokens))) throw new Failure(SIGN_IN_AGAIN, true);
+        return tokens;
+    }
+
+    private static String markOf(JSONObject tokens) {
+        return AuthRetry.signInMark(tokens.optString("kind"), tokens.optString("accessToken", ""), tokens.optString("refreshToken", ""));
+    }
+
+    /** Remembers that Home Assistant turned the account's current sign-in down (see {@link #storedTokens}). */
+    static void markSignedOut(Context context, String accountId) {
+        if (context == null || accountId == null) return;
+        try {
+            String raw = SecureStore.get(context, "tokens." + accountId);
+            if (raw == null) return;
+            SecureStore.set(context, "signedout." + accountId, markOf(new JSONObject(raw)));
+        } catch (Exception ignored) {
+            // Without the mark the next cycle meets the same refusal and tries to mark it again.
         }
     }
 
@@ -213,7 +241,8 @@ public final class HaRest {
         try {
             return AuthRetry.run(session::token, call);
         } catch (AuthRetry.SignedOut signedOut) {
-            throw new Failure("Open the app to sign in again", true);
+            markSignedOut(session.context, session.accountId);
+            throw new Failure(SIGN_IN_AGAIN, true);
         } catch (Failure failure) {
             throw failure;
         } catch (java.net.SocketTimeoutException e) {
@@ -400,7 +429,8 @@ public final class HaRest {
             // The token goes only to the person's own Home Assistant, on every redirect hop too.
             return authorized(session, (token) -> {
                 ScopedGet.Result response = ScopedGet.get(session.baseUrl, token, url, 8_000);
-                if (response.status == 401) throw new AuthRetry.Unauthorized();
+                // A 401 says something about the sign-in only when the token was sent to that host.
+                if (response.status == 401 && response.tokenSent) throw new AuthRetry.Unauthorized();
                 if (response.status >= 400) throw new Failure("Picture answered " + response.status, false);
                 return response.bytes;
             });

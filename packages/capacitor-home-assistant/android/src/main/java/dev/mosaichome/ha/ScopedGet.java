@@ -19,10 +19,13 @@ final class ScopedGet {
     static final class Result {
         final int status;
         final byte[] bytes;
+        /** Whether the answering hop got the token (only the person's own Home Assistant does). */
+        final boolean tokenSent;
 
-        Result(int status, byte[] bytes) {
+        Result(int status, byte[] bytes, boolean tokenSent) {
             this.status = status;
             this.bytes = bytes;
+            this.tokenSent = tokenSent;
         }
     }
 
@@ -37,7 +40,8 @@ final class ScopedGet {
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(timeoutMs);
                 connection.setReadTimeout(Math.max(timeoutMs, 60_000));
-                if (token != null && TokenScope.isWithinBase(baseUrl, current)) {
+                boolean sendToken = token != null && TokenScope.isWithinBase(baseUrl, current);
+                if (sendToken) {
                     connection.setRequestProperty("Authorization", "Bearer " + token);
                 }
                 int status = connection.getResponseCode();
@@ -55,7 +59,7 @@ final class ScopedGet {
                     while ((read = in.read(buffer)) > 0) bytes.write(buffer, 0, read);
                     in.close();
                 }
-                return new Result(status, bytes.toByteArray());
+                return new Result(status, bytes.toByteArray(), sendToken);
             } finally {
                 connection.disconnect();
             }

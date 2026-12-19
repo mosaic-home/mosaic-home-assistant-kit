@@ -50,7 +50,7 @@ public final class AuthRetryCheck {
     /** Tokens that refresh by counting up, or whose refresh fails as asked. */
     private static final class Tokens implements AuthRetry.Tokens {
         int refreshes = 0;
-        /** 0: refresh works; 1: Home Assistant refuses it (invalid_grant); 2: refresh can't reach Home Assistant. */
+        /** 0: refresh works; 1: Home Assistant refuses it (invalid_grant); 2: refresh can't reach Home Assistant; 3: no refresh possible, the same token comes back (long-lived token). */
         final int refresh;
 
         Tokens(int refresh) {
@@ -62,6 +62,7 @@ public final class AuthRetryCheck {
             if (!fresh) return "t" + refreshes;
             if (refresh == 1) throw new AuthRetry.SignedOut();
             if (refresh == 2) throw new java.net.ConnectException("no route");
+            if (refresh == 3) return "t" + refreshes;
             refreshes++;
             return "t" + refreshes;
         }
@@ -128,6 +129,21 @@ public final class AuthRetryCheck {
         check("another OAuth error is not", !AuthRetry.refreshRejected(400, "{\"error\":\"invalid_request\"}"));
         check("a 502 is not", !AuthRetry.refreshRejected(502, "{\"error\":\"invalid_grant\"}"));
         check("an empty body is not", !AuthRetry.refreshRejected(400, null));
+
+        tokens = new Tokens(3);
+        server = new Server(401);
+        check("a 401 with no different token to try is signed out after one request", outcome(tokens, server).equals("signed-out") && server.tokens.size() == 1);
+        tokens = new Tokens(1);
+        server = new Server(401);
+        check("a refused refresh makes no second request", outcome(tokens, server).equals("signed-out") && server.tokens.size() == 1);
+
+        String mark = AuthRetry.signInMark("oauth", "a1", "r1");
+        check("the mark is a SHA-256 in hex, not the token", mark.matches("[0-9a-f]{64}") && !mark.contains("r1"));
+        check("a refreshed access token keeps the mark", mark.equals(AuthRetry.signInMark("oauth", "a2", "r1")));
+        check("a new sign-in changes the mark", !mark.equals(AuthRetry.signInMark("oauth", "a3", "r2")));
+        check("a long-lived token is marked by the token itself", !AuthRetry.signInMark("llat", "l1", "").equals(AuthRetry.signInMark("llat", "l2", "")));
+        check("no refresh token: marked by the access token", AuthRetry.signInMark("oauth", "a1", "").equals(AuthRetry.signInMark("oauth", "a1", null)) && !AuthRetry.signInMark("oauth", "a1", "").equals(AuthRetry.signInMark("oauth", "a4", "")));
+        check("an access token never collides with a refresh token of the same text", !AuthRetry.signInMark("llat", "x", "").equals(AuthRetry.signInMark("oauth", "a", "x")));
 
         System.out.println("AuthRetry: " + checks + " checks, " + failures.size() + " failed");
         for (String failure : failures) System.out.println("FAIL " + failure);
