@@ -1,0 +1,44 @@
+{
+  "name": "@mosaic-home/cards",
+  "version": "0.1.0",
+  "description": "Turns Home Assistant Assist tool results into typed reply cards (forecast, media, timeline, travel, links, status, progress, history, checklist, facts, map, entities), independent of any UI.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "keywords": [
+    "home-assistant",
+    "assist",
+    "cards",
+    "tool-results"
+  ],
+  "homepage": "https://github.com/mosaic-home/mosaic-home-assistant-kit/tree/main/packages/cards#readme",
+  "bugs": "https://github.com/mosaic-home/mosaic-home-assistant-kit/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mosaic-home/mosaic-home-assistant-kit.git",
+    "directory": "packages/cards"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test"
+  },
+  "dependencies": {
+    "@mosaic-home/ha-client": "0.1.0"
+  }
+}

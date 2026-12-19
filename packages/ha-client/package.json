@@ -1,0 +1,42 @@
+{
+  "name": "@mosaic-home/ha-client",
+  "version": "0.1.0",
+  "description": "UI-free, typed Home Assistant client: OAuth, WebSocket, REST, Assist pipelines and per-user storage.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "keywords": [
+    "home-assistant",
+    "websocket",
+    "oauth",
+    "assist",
+    "client"
+  ],
+  "homepage": "https://github.com/mosaic-home/mosaic-home-assistant-kit/tree/main/packages/ha-client#readme",
+  "bugs": "https://github.com/mosaic-home/mosaic-home-assistant-kit/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mosaic-home/mosaic-home-assistant-kit.git",
+    "directory": "packages/ha-client"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test"
+  }
+}

@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+*.tgz
+# Android library builds
+packages/*/android/build/
+packages/*/android/.gradle/
+packages/*/android/local.properties
+.gradle/
+# Generated from the widget catalogue by packages/capacitor-ha-widgets/tools/generate.ts
+packages/capacitor-ha-widgets/android/src/main/AndroidManifest.xml
+packages/capacitor-ha-widgets/android/src/main/assets/
+packages/capacitor-ha-widgets/android/src/main/java/dev/mosaichome/hawidgets/Providers.java
+packages/capacitor-ha-widgets/android/src/main/res/values/mhw_types.xml
+packages/capacitor-ha-widgets/android/src/main/res/xml/
+packages/capacitor-ha-widgets/android/src/main/res/drawable/mhw_type_*.xml
+packages/capacitor-ha-widgets/android/src/main/res/layout/mhw_preview_*.xml

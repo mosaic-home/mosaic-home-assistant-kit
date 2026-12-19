@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher's preview of a widget, before the app has drawn it in the person's theme. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF19202D" />
+    <corners android:radius="20dp" />
+</shape>

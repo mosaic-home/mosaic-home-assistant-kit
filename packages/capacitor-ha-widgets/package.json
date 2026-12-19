@@ -1,0 +1,61 @@
+{
+  "name": "@mosaic-home/capacitor-ha-widgets",
+  "version": "0.1.2",
+  "description": "Android home-screen widgets for Home Assistant, as a Capacitor plugin: every @mosaic-home/ha-widgets type on the home screen, running the same widget logic as the app.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "keywords": [
+    "capacitor",
+    "capacitor-plugin",
+    "home-assistant",
+    "android",
+    "widgets",
+    "home-screen"
+  ],
+  "homepage": "https://github.com/mosaic-home/mosaic-home-assistant-kit/tree/main/packages/capacitor-ha-widgets#readme",
+  "bugs": "https://github.com/mosaic-home/mosaic-home-assistant-kit/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mosaic-home/mosaic-home-assistant-kit.git",
+    "directory": "packages/capacitor-ha-widgets"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "android/build.gradle",
+    "android/src/main"
+  ],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  },
+  "scripts": {
+    "generate": "node --conditions=source tools/generate.ts",
+    "build": "node --conditions=source tools/generate.ts && node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mosaic-home/capacitor-home-assistant": "0.1.1",
+    "@mosaic-home/ha-widgets": "0.1.2"
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=8"
+  },
+  "devDependencies": {
+    "@capacitor/core": "8.5.3",
+    "@mdi/js": "7.4.47"
+  }
+}

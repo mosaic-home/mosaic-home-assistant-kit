@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A button of fixed width, for one-row widgets. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mhw_control"
+    android:layout_width="38dp"
+    android:layout_height="38dp"
+    android:layout_marginStart="6dp">
+
+    <ImageView
+        android:id="@+id/mhw_control_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/mhw_button" />
+
+    <ImageView
+        android:id="@+id/mhw_control_icon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center" />
+</FrameLayout>

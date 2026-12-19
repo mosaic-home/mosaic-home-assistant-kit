@@ -1,0 +1,57 @@
+{
+  "name": "@mosaic-home/capacitor-home-assistant",
+  "version": "0.1.1",
+  "description": "Capacitor plugin for Home Assistant apps on Android: Home Assistant's login page, Keystore token storage, mDNS discovery, native HTTP, and a REST client for native code (widgets, services).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "keywords": [
+    "capacitor",
+    "capacitor-plugin",
+    "home-assistant",
+    "android",
+    "oauth"
+  ],
+  "homepage": "https://github.com/mosaic-home/mosaic-home-assistant-kit/tree/main/packages/capacitor-home-assistant#readme",
+  "bugs": "https://github.com/mosaic-home/mosaic-home-assistant-kit/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mosaic-home/mosaic-home-assistant-kit.git",
+    "directory": "packages/capacitor-home-assistant"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "android/build.gradle",
+    "android/src/main"
+  ],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mosaic-home/ha-client": "0.1.0"
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=8"
+  },
+  "devDependencies": {
+    "@capacitor/core": "8.5.3"
+  }
+}

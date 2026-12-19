@@ -1,0 +1,322 @@
+package dev.mosaichome.ha;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * The slice of Home Assistant's REST API that native code needs without the app's WebView (widgets,
+ * background services): pick a reachable address, keep the access token fresh, read states, call
+ * services, read history and camera images, and ask the conversation agent.
+ *
+ * Tokens are read from {@link SecureStore} under "tokens.&lt;accountId&gt;" as JSON:
+ * {"kind": "oauth" | "llat", "accessToken", "refreshToken", "expiresAt"} (epoch ms, null for long-lived
+ * tokens), the format the app writes when someone signs in.
+ */
+public final class HaRest {
+
+    public static final class Failure extends Exception {
+        public final boolean signedOut;
+
+        public Failure(String message, boolean signedOut) {
+            super(message);
+            this.signedOut = signedOut;
+        }
+    }
+
+    private HaRest() {}
+
+    private static final class Response {
+        final int status;
+        final String body;
+        final byte[] bytes;
+
+        Response(int status, byte[] bytes) {
+            this.status = status;
+            this.bytes = bytes;
+            this.body = new String(bytes, StandardCharsets.UTF_8);
+        }
+    }
+
+    /** A reachable address and a fresh token for one account: what every call below needs. */
+    public static final class Session {
+        public final String baseUrl;
+        public final String token;
+
+        public Session(String baseUrl, String token) {
+            this.baseUrl = baseUrl;
+            this.token = token;
+        }
+    }
+
+    /** Finds a reachable address among the account's and gets a fresh access token for it. */
+    public static Session connect(Context context, String accountId, JSONArray urls, String clientId) throws Failure {
+        String base = reachableUrl(urls == null ? new JSONArray() : urls);
+        return new Session(base, accessToken(context, accountId, base, clientId));
+    }
+
+    private static Response request(String method, String url, String contentType, String body, String bearer, int timeoutMs)
+            throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            connection.setRequestMethod(method);
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(Math.max(timeoutMs, 60_000));
+            if (bearer != null) connection.setRequestProperty("Authorization", "Bearer " + bearer);
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", contentType);
+                try (OutputStream out = connection.getOutputStream()) {
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int status = connection.getResponseCode();
+            InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            if (in != null) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) > 0) bytes.write(buffer, 0, read);
+                in.close();
+            }
+            return new Response(status, bytes.toByteArray());
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    /** The first address, in the app's order of preference, where Home Assistant answers. */
+    public static String reachableUrl(JSONArray urls) throws Failure {
+        for (int i = 0; i < urls.length(); i++) {
+            String url = urls.optString(i, "");
+            if (url.isEmpty()) continue;
+            try {
+                // A public endpoint: an unauthenticated /api/ call would count as a failed login in HA.
+                Response response = request("GET", url + "/auth/providers", null, null, null, i == 0 ? 2_500 : 6_000);
+                if (response.status == 200 && response.body.contains("providers")) return url;
+            } catch (Exception ignored) {
+                // Try the next address.
+            }
+        }
+        throw new Failure("Can't reach Home Assistant", false);
+    }
+
+    /** A valid access token for the account, refreshed and stored when it is about to expire. */
+    public static String accessToken(Context context, String accountId, String baseUrl, String clientId) throws Failure {
+        String raw = SecureStore.get(context, "tokens." + accountId);
+        if (raw == null) throw new Failure("Open the app to sign in", true);
+        try {
+            JSONObject tokens = new JSONObject(raw);
+            String access = tokens.optString("accessToken", "");
+            if (tokens.isNull("expiresAt") || "llat".equals(tokens.optString("kind"))) return access;
+            long expiresAt = tokens.optLong("expiresAt", 0);
+            if (expiresAt - System.currentTimeMillis() > 60_000) return access;
+            String refresh = tokens.optString("refreshToken", "");
+            if (refresh.isEmpty()) throw new Failure("Open the app to sign in", true);
+            String form = "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refresh, "UTF-8")
+                    + "&client_id=" + URLEncoder.encode(clientId, "UTF-8");
+            Response response = request("POST", baseUrl + "/auth/token", "application/x-www-form-urlencoded", form, null, 8_000);
+            if (response.status == 400 || response.status == 401 || response.status == 403) {
+                throw new Failure("Open the app to sign in again", true);
+            }
+            if (response.status != 200) throw new Failure("Home Assistant answered " + response.status, false);
+            JSONObject fresh = new JSONObject(response.body);
+            tokens.put("accessToken", fresh.getString("access_token"));
+            tokens.put("expiresAt", System.currentTimeMillis() + fresh.optLong("expires_in", 1800) * 1000);
+            SecureStore.set(context, "tokens." + accountId, tokens.toString());
+            return fresh.getString("access_token");
+        } catch (Failure failure) {
+            throw failure;
+        } catch (Exception e) {
+            throw new Failure("Can't reach Home Assistant", false);
+        }
+    }
+
+    private static Response call(Session session, String method, String path, Object json) throws Failure {
+        try {
+            Response response = request(method, session.baseUrl + path, json == null ? null : "application/json",
+                    json == null ? null : json.toString(), session.token, 8_000);
+            if (response.status == 401) throw new Failure("Open the app to sign in again", true);
+            if (response.status >= 400) throw new Failure("Home Assistant answered " + response.status, false);
+            return response;
+        } catch (Failure failure) {
+            throw failure;
+        } catch (java.net.SocketTimeoutException e) {
+            throw new Failure("Home Assistant took too long", false);
+        } catch (Exception e) {
+            throw new Failure("Can't reach Home Assistant", false);
+        }
+    }
+
+    /** GET /api/states: every entity's state. */
+    public static JSONArray states(Session session) throws Failure {
+        try {
+            return new JSONArray(call(session, "GET", "/api/states", null).body);
+        } catch (Failure failure) {
+            throw failure;
+        } catch (Exception e) {
+            throw new Failure("Home Assistant sent something unexpected", false);
+        }
+    }
+
+    /** GET /api/states/&lt;entity_id&gt;: one entity's state, or null when it doesn't exist. */
+    public static JSONObject state(Session session, String entityId) throws Failure {
+        try {
+            return new JSONObject(call(session, "GET", "/api/states/" + URLEncoder.encode(entityId, "UTF-8"), null).body);
+        } catch (Failure failure) {
+            if (failure.getMessage() != null && failure.getMessage().endsWith(" 404")) return null;
+            throw failure;
+        } catch (Exception e) {
+            throw new Failure("Home Assistant sent something unexpected", false);
+        }
+    }
+
+    /** A rendered template: the text, or Home Assistant's error message for a template it can't render. */
+    public static final class Rendered {
+        public final String text;
+        public final String error;
+
+        Rendered(String text, String error) {
+            this.text = text;
+            this.error = error;
+        }
+    }
+
+    /** POST /api/template: a Jinja template rendered by Home Assistant, sent unchanged. */
+    public static Rendered renderTemplate(Session session, String template) throws Failure {
+        Response response;
+        try {
+            response = request("POST", session.baseUrl + "/api/template", "application/json",
+                    new JSONObject().put("template", template).toString(), session.token, 8_000);
+        } catch (java.net.SocketTimeoutException e) {
+            throw new Failure("Home Assistant took too long", false);
+        } catch (Exception e) {
+            throw new Failure("Can't reach Home Assistant", false);
+        }
+        if (response.status == 401) throw new Failure("Open the app to sign in again", true);
+        if (response.status == 400) {
+            // The body is {"message": "Error rendering template: …"}.
+            String message = response.body;
+            try {
+                message = new JSONObject(response.body).optString("message", response.body);
+            } catch (Exception ignored) {
+                // Plain text: keep it as it is.
+            }
+            return new Rendered(null, message);
+        }
+        if (response.status >= 400) throw new Failure("Home Assistant answered " + response.status, false);
+        return new Rendered(response.body, null);
+    }
+
+    /** POST /api/services/&lt;domain&gt;/&lt;service&gt;. */
+    public static void callService(Session session, String domain, String service, JSONObject data) throws Failure {
+        call(session, "POST", "/api/services/" + domain + "/" + service, data == null ? new JSONObject() : data);
+    }
+
+    /** POST /api/services/&lt;domain&gt;/&lt;service&gt;?return_response: a service that answers (weather forecasts). */
+    public static JSONObject callServiceForResponse(Session session, String domain, String service, JSONObject data) throws Failure {
+        try {
+            String body = call(session, "POST", "/api/services/" + domain + "/" + service + "?return_response",
+                    data == null ? new JSONObject() : data).body;
+            JSONObject parsed = new JSONObject(body);
+            JSONObject response = parsed.optJSONObject("service_response");
+            return response == null ? parsed : response;
+        } catch (Failure failure) {
+            throw failure;
+        } catch (Exception e) {
+            throw new Failure("Home Assistant sent something unexpected", false);
+        }
+    }
+
+    /**
+     * GET /api/history/period: one entity's states since a moment, oldest first, as pairs of
+     * [epoch ms, state].
+     */
+    public static JSONArray history(Session session, String entityId, long sinceMs) throws Failure {
+        try {
+            java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.ROOT);
+            iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            String path = "/api/history/period/" + iso.format(new java.util.Date(sinceMs))
+                    + "?filter_entity_id=" + URLEncoder.encode(entityId, "UTF-8") + "&minimal_response&no_attributes";
+            JSONArray outer = new JSONArray(call(session, "GET", path, null).body);
+            JSONArray rows = outer.optJSONArray(0);
+            JSONArray out = new JSONArray();
+            if (rows == null) return out;
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.getJSONObject(i);
+                String changed = row.optString("last_changed", row.optString("last_updated", ""));
+                long at = parseTime(changed);
+                if (at == 0) continue;
+                out.put(new JSONArray().put(at).put(row.optString("state", "")));
+            }
+            return out;
+        } catch (Failure failure) {
+            throw failure;
+        } catch (Exception e) {
+            throw new Failure("Home Assistant sent something unexpected", false);
+        }
+    }
+
+    /** "2026-10-25T08:30:00.123456+00:00" as epoch ms (0 when unreadable). */
+    public static long parseTime(String value) {
+        if (value == null || value.isEmpty()) return 0;
+        try {
+            return java.time.OffsetDateTime.parse(value).toInstant().toEpochMilli();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** GET /api/camera_proxy/&lt;entity_id&gt;: the camera's current picture. */
+    public static byte[] cameraImage(Session session, String entityId) throws Failure {
+        return call(session, "GET", "/api/camera_proxy/" + entityId, null).bytes;
+    }
+
+    /** GET of a picture path Home Assistant hands out (entity_picture, media artwork), relative or absolute. */
+    public static byte[] picture(Session session, String path) throws Failure {
+        if (path == null || path.isEmpty()) throw new Failure("No picture", false);
+        try {
+            String url = path.startsWith("http://") || path.startsWith("https://") ? path : session.baseUrl + path;
+            // Only send the token to the person's own Home Assistant.
+            String bearer = url.startsWith(session.baseUrl) ? session.token : null;
+            Response response = request("GET", url, null, null, bearer, 8_000);
+            if (response.status >= 400) throw new Failure("Picture answered " + response.status, false);
+            return response.bytes;
+        } catch (Failure failure) {
+            throw failure;
+        } catch (Exception e) {
+            throw new Failure("Can't load the picture", false);
+        }
+    }
+
+    /** POST /api/conversation/process: one turn with the conversation agent. */
+    public static JSONObject converse(String baseUrl, String token, String text, String agentId, String language, String conversationId)
+            throws Failure {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("text", text);
+            if (agentId != null && !agentId.isEmpty()) body.put("agent_id", agentId);
+            if (language != null && !language.isEmpty()) body.put("language", language);
+            if (conversationId != null && !conversationId.isEmpty()) body.put("conversation_id", conversationId);
+            Response response = request("POST", baseUrl + "/api/conversation/process", "application/json", body.toString(), token, 8_000);
+            if (response.status == 401) throw new Failure("Open the app to sign in again", true);
+            if (response.status != 200) throw new Failure("Home Assistant answered " + response.status, false);
+            return new JSONObject(response.body);
+        } catch (Failure failure) {
+            throw failure;
+        } catch (java.net.SocketTimeoutException e) {
+            throw new Failure("The assistant took too long", false);
+        } catch (Exception e) {
+            throw new Failure("Can't reach Home Assistant", false);
+        }
+    }
+}

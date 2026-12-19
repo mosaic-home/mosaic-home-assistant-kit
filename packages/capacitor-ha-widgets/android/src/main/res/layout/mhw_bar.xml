@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A drawn progress bar (brightness, position, volume). -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mhw_image"
+    android:layout_width="match_parent"
+    android:layout_height="8dp"
+    android:layout_marginTop="8dp"
+    android:contentDescription="@null"
+    android:scaleType="fitXY" />

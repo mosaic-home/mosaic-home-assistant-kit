@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Template widget's text, filling the widget; gravity, size and colour are set by Renderer.richText. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mhw_text"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:ellipsize="end"
+    android:includeFontPadding="true"
+    android:lineSpacingMultiplier="1.1" />

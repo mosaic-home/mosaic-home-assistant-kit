@@ -1,0 +1,31 @@
+{
+  "name": "mosaic-home-assistant-kit",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Shared building blocks for Mosaic Home apps that talk to Home Assistant.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @mosaic-home/ha-client -w @mosaic-home/cards -w @mosaic-home/capacitor-home-assistant -w @mosaic-home/ha-widgets -w @mosaic-home/capacitor-ha-widgets",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint . --max-warnings 0",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run generate:check",
+    "generate:check": "npm run build -w @mosaic-home/ha-widgets && node --conditions=source packages/capacitor-ha-widgets/tools/generate.ts --check",
+    "release": "node tools/publish.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
+    "eslint": "10.12.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.71.1",
+    "vitest": "5.0.3"
+  }
+}
