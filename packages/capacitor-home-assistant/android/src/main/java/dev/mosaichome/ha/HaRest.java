@@ -64,6 +64,17 @@ public final class HaRest {
         return new Session(base, accessToken(context, accountId, base, clientId));
     }
 
+    /**
+     * As {@link #connect}, trying the account's https addresses first, for a connection that stays open: the token
+     * then travels encrypted whenever an https address answers.
+     */
+    public static Session connectSecureFirst(Context context, String accountId, JSONArray urls, String clientId) throws Failure {
+        JSONArray list = urls == null ? new JSONArray() : urls;
+        String[] plain = new String[list.length()];
+        for (int i = 0; i < plain.length; i++) plain[i] = list.optString(i, "");
+        return connect(context, accountId, new JSONArray(java.util.Arrays.asList(TokenScope.secureFirst(plain))), clientId);
+    }
+
     private static Response request(String method, String url, String contentType, String body, String bearer, int timeoutMs)
             throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();

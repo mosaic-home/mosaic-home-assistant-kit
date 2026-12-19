@@ -43,6 +43,12 @@ public final class WebSocketCheck {
         check("webSocketUrl(" + base + ") == " + expected + " (got " + got + ")", expected == null ? got == null : expected.equals(got));
     }
 
+    private static void order(String[] urls, String[] expected) {
+        String[] got = TokenScope.secureFirst(urls);
+        check("secureFirst(" + String.join(",", urls) + ") == " + String.join(",", expected) + " (got " + String.join(",", got) + ")",
+                java.util.Arrays.equals(got, expected));
+    }
+
     private static void urlCases() {
         url("http://homeassistant.local:8123", "ws://homeassistant.local:8123/api/websocket");
         url("http://homeassistant.local:8123/", "ws://homeassistant.local:8123/api/websocket");
@@ -58,6 +64,12 @@ public final class WebSocketCheck {
         url("ws://example.org", null);
         url("not a url", null);
         url("", null);
+        order(new String[] {"http://homeassistant.local:8123", "https://example.org", "http://192.0.2.10:8123", "HTTPS://example.net"},
+                new String[] {"https://example.org", "HTTPS://example.net", "http://homeassistant.local:8123", "http://192.0.2.10:8123"});
+        order(new String[] {"http://homeassistant.local:8123"}, new String[] {"http://homeassistant.local:8123"});
+        order(new String[] {"https://example.org", "http://homeassistant.local:8123"}, new String[] {"https://example.org", "http://homeassistant.local:8123"});
+        order(new String[] {"httpsx://example.org", ""}, new String[] {"httpsx://example.org", ""});
+        order(new String[0], new String[0]);
         url(null, null);
     }
 

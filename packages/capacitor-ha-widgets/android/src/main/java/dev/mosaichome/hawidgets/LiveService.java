@@ -278,7 +278,7 @@ public class LiveService extends Service {
     private boolean session() throws Exception {
         JSONObject account = WidgetStore.account(this);
         if (account == null) return false;
-        HaRest.Session rest = HaRest.connect(this, account.optString("accountId"), account.optJSONArray("urls"), account.optString("clientId"));
+        HaRest.Session rest = HaRest.connectSecureFirst(this, account.optString("accountId"), account.optJSONArray("urls"), account.optString("clientId"));
         String url = HaRest.webSocketUrl(rest);
         if (url == null) return false;
         Map<Integer, Listeners.Listens> listens = LiveUpdates.listens(this);

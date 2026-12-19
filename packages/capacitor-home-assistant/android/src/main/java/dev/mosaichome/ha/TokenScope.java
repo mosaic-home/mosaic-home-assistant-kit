@@ -88,6 +88,23 @@ final class TokenScope {
         }
     }
 
+    /**
+     * The same addresses with every https one first, each group keeping its order. For a connection that stays open
+     * and reconnects on every network change (live updates): an https address, when the account has one and it
+     * answers, carries the token encrypted instead of in clear text over a local http address.
+     */
+    static String[] secureFirst(String[] urls) {
+        String[] out = new String[urls.length];
+        int n = 0;
+        for (String url : urls) if (isHttps(url)) out[n++] = url;
+        for (String url : urls) if (!isHttps(url)) out[n++] = url;
+        return out;
+    }
+
+    private static boolean isHttps(String url) {
+        return url != null && url.regionMatches(true, 0, "https://", 0, 8);
+    }
+
     private static int effectivePort(URI uri, String scheme) {
         if (uri.getPort() >= 0) return uri.getPort();
         return scheme.equals("https") ? 443 : 80;

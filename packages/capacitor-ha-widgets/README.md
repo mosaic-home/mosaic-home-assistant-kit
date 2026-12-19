@@ -61,6 +61,9 @@ service permissions); an app that never offers the mode can drop them with
 `tools:node="remove"`. Tapping the notification opens the app; `takeOpenTarget()` or `onOpenLive` tell it to show
 the setting.
 
+The live connection tries the account's `https://` addresses first, so its token travels encrypted whenever one
+answers; with only a local `http://` address it goes over `ws://` in clear text, like the periodic refresh.
+
 When someone places a widget from the launcher, Android opens the plugin's `ConfigureActivity`, a Capacitor
 `BridgeActivity` that loads the app's own pages. The app calls `takeConfigureRequest()` to learn which widget is
 being set up, then `finishConfigure(widgetId, { config, theme })` to place it, or `finishConfigure(widgetId)` to
