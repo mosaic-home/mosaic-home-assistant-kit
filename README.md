@@ -96,9 +96,11 @@ They are git-ignored and shipped in the npm package.
 Packages are published from a maintainer's own machine, never from CI.
 
 1. Bump `version` in each changed `packages/*/package.json`, and the versions the other packages depend on.
-2. Put an npm granular access token that may publish the `@mosaic-home` packages in the `NPM_TOKEN_MOSAIC_HOME`
+2. Put an npm granular access token that may publish the `@mosaic-home` packages in the `MOSAIC_NPM_RELEASE_TOKEN`
    environment variable (the repository's `.npmrc` reads it; without it npm works anonymously), then run
-   `npm run release` (or `npm run release -- --dry` to see what would happen).
+   `npm run release` (or `npm run release -- --dry` to see what would happen). npm revokes publish tokens that
+   bypass two-factor authentication in January 2027; after that, publish with a second factor or through npm's
+   staged publishing.
 
 The release script builds and checks everything, then publishes in dependency order (`ha-client`, `cards`,
 `capacitor-home-assistant`, `ha-widgets`, `capacitor-ha-widgets`). It skips any version already on npm, so it can
