@@ -40,6 +40,9 @@ ESPHome, permissive dependencies only, no licence paperwork files) apply here in
    `POST /api/template` answers 401 to non-admins, so templates go over the WebSocket (`render_template`).
 5. Size rules shared by both renderers (`sizing.ts`/`Sizing.java`, `personLayout.ts`/`PersonLayout.java`) get
    cases in `packages/ha-widgets/test/sizing-cases.txt`, which both test suites read.
+6. Home Assistant counts every API 401 as a failed login and can ban the address. Native code calls it only through
+   `HaRest`, whose sign-in rules (`AuthRetry`, the `signedout.<account>` mark) stop all calls once a sign-in is
+   turned down: never add a request path around them.
 
 ## Adding a card kind (`packages/cards`)
 
