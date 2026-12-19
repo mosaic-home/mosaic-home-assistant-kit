@@ -15,7 +15,8 @@
     "build": "npm run build -w @mosaic-home/ha-client -w @mosaic-home/cards -w @mosaic-home/capacitor-home-assistant -w @mosaic-home/ha-widgets -w @mosaic-home/capacitor-ha-widgets",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "lint": "eslint . --max-warnings 0",
+    "test:java": "node tools/java-check.ts",
+    "lint":"eslint . --max-warnings 0",
     "check": "npm run lint && npm run typecheck && npm run test && npm run generate:check",
     "generate:check": "npm run build -w @mosaic-home/ha-widgets && node --conditions=source packages/capacitor-ha-widgets/tools/generate.ts --check",
     "release": "node tools/publish.ts"

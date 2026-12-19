@@ -1,0 +1,79 @@
+package dev.mosaichome.ha;
+
+import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URL;
+import java.util.Locale;
+
+/**
+ * Decides which URLs may receive the bearer token: only the person's own Home Assistant. Pure Java (no
+ * Android classes), so it runs on a plain JVM. The TypeScript twin is {@code isWithinBase} in
+ * {@code @mosaic-home/ha-client}; keep both and their cases in step.
+ */
+final class TokenScope {
+
+    private TokenScope() {}
+
+    /**
+     * Resolves a path or URL that Home Assistant handed out against {@code baseUrl}: a relative path lands
+     * on the base, an absolute or scheme-relative URL keeps its own host. Null when it cannot be resolved
+     * or is not http(s).
+     */
+    static String resolve(String baseUrl, String pathOrUrl) {
+        if (baseUrl == null || baseUrl.isEmpty() || pathOrUrl == null || pathOrUrl.isEmpty()) return null;
+        try {
+            URL resolved = new URL(new URL(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/"), pathOrUrl);
+            String protocol = resolved.getProtocol().toLowerCase(Locale.ROOT);
+            if (!protocol.equals("http") && !protocol.equals("https")) return null;
+            return resolved.toExternalForm();
+        } catch (MalformedURLException e) {
+            return null;
+        }
+    }
+
+    /**
+     * True when {@code url} points into the Home Assistant at {@code baseUrl}: same scheme, same host (the
+     * whole host, case-insensitively, never a prefix) and effective port, no user info, and a path under the
+     * base path. Anything that does not parse cleanly is refused.
+     */
+    static boolean isWithinBase(String baseUrl, String url) {
+        if (baseUrl == null || url == null) return false;
+        try {
+            URI base = new URI(baseUrl).normalize();
+            URI target = new URI(url).normalize();
+            String scheme = base.getScheme();
+            if (scheme == null || target.getScheme() == null) return false;
+            scheme = scheme.toLowerCase(Locale.ROOT);
+            if (!scheme.equals("http") && !scheme.equals("https")) return false;
+            if (!scheme.equals(target.getScheme().toLowerCase(Locale.ROOT))) return false;
+            if (target.getRawUserInfo() != null) return false;
+            if (base.getHost() == null || target.getHost() == null) return false;
+            if (!base.getHost().equalsIgnoreCase(target.getHost())) return false;
+            if (effectivePort(base, scheme) != effectivePort(target, scheme)) return false;
+            String rawPath = target.getRawPath() == null ? "" : target.getRawPath();
+            for (String segment : rawPath.split("/")) {
+                String lower = segment.toLowerCase(Locale.ROOT);
+                if (lower.equals("..") || lower.equals(".") || lower.contains("%2e") || lower.contains("%2f") || lower.contains("%5c")) {
+                    return false;
+                }
+            }
+            String basePath = trimTrailingSlashes(base.getPath() == null ? "" : base.getPath());
+            if (basePath.isEmpty()) return true;
+            String path = target.getPath() == null ? "" : target.getPath();
+            return path.equals(basePath) || path.startsWith(basePath + "/");
+        } catch (java.net.URISyntaxException e) {
+            return false;
+        }
+    }
+
+    private static int effectivePort(URI uri, String scheme) {
+        if (uri.getPort() >= 0) return uri.getPort();
+        return scheme.equals("https") ? 443 : 80;
+    }
+
+    private static String trimTrailingSlashes(String path) {
+        int end = path.length();
+        while (end > 0 && path.charAt(end - 1) == '/') end--;
+        return path.substring(0, end);
+    }
+}

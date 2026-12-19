@@ -234,14 +234,9 @@ describe('PcmResampler', () => {
 
 describe('candidateBaseUrls', async () => {
   const { candidateBaseUrls } = await import('../../src/urls.ts');
-  it('tries https first for remote names, http and 8123 first for local ones', () => {
+  it('tries only https for remote names, http and 8123 first for local ones', () => {
     // Private (RFC 1918) addresses here on purpose: the code under test classifies home-network addresses.
-    expect(candidateBaseUrls('home.example.com')).toEqual([
-      'https://home.example.com',
-      'https://home.example.com:8123',
-      'http://home.example.com',
-      'http://home.example.com:8123',
-    ]);
+    expect(candidateBaseUrls('home.example.com')).toEqual(['https://home.example.com', 'https://home.example.com:8123']);
     expect(candidateBaseUrls('10.0.0.5')[0]).toBe('http://10.0.0.5:8123');
     expect(candidateBaseUrls('homeassistant.local')[0]).toBe('http://homeassistant.local:8123');
   });
@@ -251,7 +246,7 @@ describe('candidateBaseUrls', async () => {
       'https://home.example.com',
       'https://home.example.com:8123',
     ]);
-    expect(candidateBaseUrls(' home.example.com:8443/ ')).toEqual(['https://home.example.com:8443', 'http://home.example.com:8443']);
+    expect(candidateBaseUrls(' home.example.com:8443/ ')).toEqual(['https://home.example.com:8443']);
     expect(candidateBaseUrls('http://198.51.100.2:8123')).toEqual(['http://198.51.100.2:8123']);
     expect(() => candidateBaseUrls('ftp://x')).toThrow();
     expect(() => candidateBaseUrls('  ')).toThrow();

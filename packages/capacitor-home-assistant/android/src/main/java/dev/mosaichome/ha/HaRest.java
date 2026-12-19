@@ -68,6 +68,8 @@ public final class HaRest {
             throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         try {
+            // A redirect must never carry the token (or a refresh token in the body) to another address.
+            connection.setInstanceFollowRedirects(false);
             connection.setRequestMethod(method);
             connection.setConnectTimeout(timeoutMs);
             connection.setReadTimeout(Math.max(timeoutMs, 60_000));
@@ -285,10 +287,10 @@ public final class HaRest {
     public static byte[] picture(Session session, String path) throws Failure {
         if (path == null || path.isEmpty()) throw new Failure("No picture", false);
         try {
-            String url = path.startsWith("http://") || path.startsWith("https://") ? path : session.baseUrl + path;
-            // Only send the token to the person's own Home Assistant.
-            String bearer = url.startsWith(session.baseUrl) ? session.token : null;
-            Response response = request("GET", url, null, null, bearer, 8_000);
+            String url = TokenScope.resolve(session.baseUrl, path);
+            if (url == null) throw new Failure("Can't load the picture", false);
+            // The token goes only to the person's own Home Assistant, on every redirect hop too.
+            ScopedGet.Result response = ScopedGet.get(session.baseUrl, session.token, url, 8_000);
             if (response.status >= 400) throw new Failure("Picture answered " + response.status, false);
             return response.bytes;
         } catch (Failure failure) {

@@ -43,6 +43,12 @@ For an OAuth login, build the login page address with `authorizeUrl` (and `creat
 the server takes it), read the code from the redirect with `parseRedirect`, and trade it for tokens with
 `exchangeCode`. Pass `onTokens` to `TokenManager` to save refreshed tokens.
 
+`candidateBaseUrls` turns a typed address into the base URLs to try: a host typed without a scheme gets https only,
+unless `isLocalHost` says it is on a home network (single-label, `.local`, `.lan`, `.home.arpa`, private,
+link-local and loopback addresses); http is used for other hosts only when the person typed `http://`. Before
+sending the access token with a request for a URL that an entity attribute or a reply supplied (a picture, audio),
+resolve it with `resolveAgainstBase` and send the token only if `isWithinBase` is true.
+
 ## What it needs
 
 - A Home Assistant address and either a long-lived access token or an OAuth client id (a web address that
