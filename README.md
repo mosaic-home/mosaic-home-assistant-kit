@@ -96,11 +96,13 @@ They are git-ignored and shipped in the npm package.
 Packages are published from a maintainer's own machine, never from CI.
 
 1. Bump `version` in each changed `packages/*/package.json`, and the versions the other packages depend on.
-2. `npm login`, then `npm run release` (or `npm run release -- --dry` to see what would happen).
+2. Put an npm granular access token that may publish the `@mosaic-home` packages in the `NPM_TOKEN_MOSAIC_HOME`
+   environment variable (the repository's `.npmrc` reads it; without it npm works anonymously), then run
+   `npm run release` (or `npm run release -- --dry` to see what would happen).
 
 The release script builds and checks everything, then publishes in dependency order (`ha-client`, `cards`,
 `capacitor-home-assistant`, `ha-widgets`, `capacitor-ha-widgets`). It skips any version already on npm, so it can
-be run again after a failure. npm asks for a second factor as it publishes.
+be run again after a failure.
 
 ## Licence
 
