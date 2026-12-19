@@ -1,5 +1,6 @@
-// Compiles and runs the dependency-free Java checks (needs a JDK on the path): the token scope, and the
-// widget sizing rules against the cases the TypeScript tests share.
+// Compiles and runs the dependency-free Java checks (needs a JDK on the path): the token scope, the
+// WebSocket client, the widget sizing rules against the cases the TypeScript tests share, and the live
+// update rules (which widgets a change affects, tap bursts, reconnect backoff, when live mode runs).
 // Not part of `npm run check`, which must pass without a JDK; CI and maintainers run `npm run test:java`.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -19,9 +20,19 @@ const checks: { sources: string[]; main: string; args: string[] }[] = [
     args: [],
   },
   {
+    sources: [join(ha, 'main', 'java', haPkg, 'TokenScope.java'), join(ha, 'main', 'java', haPkg, 'WsFrames.java'), join(ha, 'main', 'java', haPkg, 'WebSocketClient.java'), join(ha, 'test', 'java', haPkg, 'WebSocketCheck.java')],
+    main: 'dev.mosaichome.ha.WebSocketCheck',
+    args: [],
+  },
+  {
     sources: [join(widgets, 'main', 'java', widgetsPkg, 'Sizing.java'), join(widgets, 'test', 'java', widgetsPkg, 'SizingCheck.java')],
     main: 'dev.mosaichome.hawidgets.SizingCheck',
     args: [join(packages, 'ha-widgets', 'test', 'sizing-cases.txt')],
+  },
+  {
+    sources: ['Listeners.java', 'TapBurst.java', 'Backoff.java', 'LiveMode.java'].map((f) => join(widgets, 'main', 'java', widgetsPkg, f)).concat(join(widgets, 'test', 'java', widgetsPkg, 'LiveCheck.java')),
+    main: 'dev.mosaichome.hawidgets.LiveCheck',
+    args: [],
   },
 ];
 

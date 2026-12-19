@@ -14,6 +14,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONObject;
 
@@ -23,7 +25,9 @@ import java.security.SecureRandom;
  * The app's side of the home-screen widgets: which account they use, each widget's settings, pinning a
  * new widget from the app, the launcher's "configure" step, and refreshing.
  */
-@CapacitorPlugin(name = "HomeWidgets")
+@CapacitorPlugin(
+        name = "HomeWidgets",
+        permissions = {@Permission(alias = "notifications", strings = {"android.permission.POST_NOTIFICATIONS"})})
 public class HomeWidgetsPlugin extends Plugin {
 
     private static volatile HomeWidgetsPlugin active;
@@ -31,6 +35,8 @@ public class HomeWidgetsPlugin extends Plugin {
     @Override
     public void load() {
         active = this;
+        // The app is in front: the one moment live mode can always (re)start after the system ended it.
+        LiveService.sync(getContext());
     }
 
     @Override
@@ -53,6 +59,19 @@ public class HomeWidgetsPlugin extends Plugin {
             out.put("widgetId", widgetId);
             notifyListeners("open", out);
         }
+        String target = intent.getStringExtra(LiveService.EXTRA_OPEN);
+        if (target != null) {
+            intent.removeExtra(LiveService.EXTRA_OPEN);
+            JSObject out = new JSObject();
+            out.put("target", target);
+            notifyListeners("open", out);
+        }
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        LiveService.sync(getContext());
     }
 
     @PluginMethod
@@ -89,7 +108,84 @@ public class HomeWidgetsPlugin extends Plugin {
         WidgetStore.setAccount(getContext(), account);
         Refresher.refreshAsync(getContext(), null);
         RefreshWorker.schedule(getContext());
+        // Signing out ends live mode; signing in starts it again when it is turned on.
+        LiveService.sync(getContext());
         call.resolve();
+    }
+
+    private boolean notificationsAllowed() {
+        return Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == com.getcapacitor.PermissionState.GRANTED;
+    }
+
+    private JSObject liveState() {
+        JSObject out = new JSObject();
+        out.put("on", WidgetStore.live(getContext()));
+        out.put("running", LiveService.isRunning());
+        out.put("connected", LiveService.isConnected());
+        out.put("notifications", notificationsAllowed());
+        out.put("stats", WidgetStore.liveStats(getContext()));
+        return out;
+    }
+
+    /** {on, running, connected, notifications, stats}: "live while the screen is on" and its own counters. */
+    @PluginMethod
+    public void getLive(PluginCall call) {
+        call.resolve(liveState());
+    }
+
+    /**
+     * {on, clearStats?}: turns "live while the screen is on" on or off. Turning it on asks to show
+     * notifications first on Android 13+ (the mode runs either way; without the permission its notification
+     * only appears in the system's list of running apps).
+     */
+    @PluginMethod
+    public void setLive(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        if (Boolean.TRUE.equals(call.getBoolean("clearStats", false))) WidgetStore.clearLiveStats(getContext());
+        if (on && !notificationsAllowed()) {
+            requestPermissionForAlias("notifications", call, "liveAfterPermission");
+            return;
+        }
+        applyLive(call, on);
+    }
+
+    @PermissionCallback
+    private void liveAfterPermission(PluginCall call) {
+        applyLive(call, true);
+    }
+
+    private void applyLive(PluginCall call, boolean on) {
+        WidgetStore.setLive(getContext(), on);
+        LiveService.sync(getContext());
+        call.resolve(liveState());
+    }
+
+    /**
+     * {entityIds}: the app's own live connection saw these entities change; widgets showing them redraw. Ignored
+     * while live mode's connection is up (it saw the same changes). Resolves with {redrawn}.
+     */
+    @PluginMethod
+    public void statesChanged(PluginCall call) {
+        JSArray ids = call.getArray("entityIds");
+        java.util.List<String> entityIds = new java.util.ArrayList<>();
+        if (ids != null) {
+            for (int i = 0; i < ids.length(); i++) {
+                String id = ids.optString(i, "");
+                if (!id.isEmpty()) entityIds.add(id);
+            }
+        }
+        android.content.Context context = getContext().getApplicationContext();
+        JSObject out = new JSObject();
+        if (LiveService.isConnected() || entityIds.isEmpty()) {
+            out.put("redrawn", 0);
+            call.resolve(out);
+            return;
+        }
+        // Reading the widgets' settings touches storage: off the main thread.
+        LiveUpdates.TIMER.execute(() -> {
+            out.put("redrawn", LiveUpdates.changed(context, entityIds));
+            call.resolve(out);
+        });
     }
 
     /** Every placed widget: {widgetId, type, config, theme, view, updatedAt, width, height}. */
@@ -242,14 +338,20 @@ public class HomeWidgetsPlugin extends Plugin {
         }
     }
 
-    /** When a widget's tap opened the app: {widgetId}, or null. */
+    /** What opened the app, once: {widgetId} for a widget's tap, {target: "live"} for live mode's notification. */
     @PluginMethod
     public void takeOpenRequest(PluginCall call) {
         Intent intent = getActivity() == null ? null : getActivity().getIntent();
         int widgetId = intent == null ? -1 : intent.getIntExtra(Renderer.EXTRA_WIDGET, -1);
-        if (intent != null) intent.removeExtra(Renderer.EXTRA_WIDGET);
+        String target = intent == null ? null : intent.getStringExtra(LiveService.EXTRA_OPEN);
+        if (intent != null) {
+            intent.removeExtra(Renderer.EXTRA_WIDGET);
+            intent.removeExtra(LiveService.EXTRA_OPEN);
+        }
         JSObject out = new JSObject();
         if (widgetId != -1) out.put("widgetId", widgetId);
+        // "live": the live-mode notification was tapped; the app shows the setting that turns it off.
+        if (target != null) out.put("target", target);
         call.resolve(out);
     }
 }

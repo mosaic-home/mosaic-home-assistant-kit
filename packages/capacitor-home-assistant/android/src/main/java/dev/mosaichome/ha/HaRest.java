@@ -159,6 +159,14 @@ public final class HaRest {
         }
     }
 
+    /**
+     * The session's WebSocket API address (ws:// or wss:// at /api/websocket on the same base), for a
+     * {@link WebSocketClient}; null when the base can't carry one. Send the token only on that socket.
+     */
+    public static String webSocketUrl(Session session) {
+        return TokenScope.webSocketUrl(session.baseUrl);
+    }
+
     /** GET /api/states: every entity's state. */
     public static JSONArray states(Session session) throws Failure {
         try {

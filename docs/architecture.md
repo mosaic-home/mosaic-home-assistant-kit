@@ -105,8 +105,35 @@ widget's settings when it is removed.
 ### Background
 
 `RefreshWorker` runs refreshes through WorkManager: a unique periodic job at the interval the app set with
-`setInterval` (15 minutes at least, as WorkManager allows; 0 turns it off), and one-off jobs when the home screen
-or a tap asks. With no widgets placed, the periodic job is cancelled.
+`setInterval` (15 minutes by default and at least, as WorkManager allows; 0 turns it off), one-off jobs when the
+home screen or a tap asks, and one just after a running timer on a widget ends (the timer itself counts down in a
+`Chronometer`, with no wake-ups). With no widgets placed, the periodic job is cancelled.
+
+### Live updates
+
+Each refresh keeps what every widget needed fetched; `Listeners` turns that into what the widget listens to
+(entities, whole domains, or everything for a template that walks all states) and which widgets a set of changed
+entities affects. `LiveUpdates` redraws those widgets, gathering changes into one refresh (300 ms after a quiet
+spell, then at most every 2 s). Two sources feed it:
+
+- **The app, while it is open.** It already follows every entity over its own WebSocket and passes the changed ids
+  to `statesChanged`.
+- **"Live while the screen is on"** (`setLive`, off by default). `LiveService` is a foreground service of type
+  `specialUse` with a silent notification that opens the app's setting. While the screen is on it keeps one
+  `WebSocketClient` to Home Assistant (`HaRest.webSocketUrl`: the session's own base, so the token goes nowhere
+  else), subscribes with `subscribe_entities` to the entities placed widgets listen to (to every entity when one
+  listens to a domain), and redraws what each event affects; the first event brings every listening widget up to
+  date. It pings every 30 s, gives a silent link up after 75 s and reconnects with `Backoff` (1 s doubling to a
+  minute, ±20 %, at once when a network comes back). With the screen off it closes the socket and idles: Android
+  12+ won't let a background app start a foreground service again, so it stays to hear `ACTION_SCREEN_ON`.
+  `LiveMode` decides: off (mode off, signed out or no listening widget: the service stops), idle (screen off) or
+  live. `sync` is called whenever one of those inputs changes, at app start, on widget taps (which may start the
+  service) and by `BootReceiver` after a restart or an update.
+
+### Taps (bursts)
+
+A service tap refreshes the widgets showing the entity it names at once, then 2 s and 10 s later (`TapBurst`; a new
+tap replaces the rest of the previous burst). While the live connection is up only the first refresh runs.
 
 ### Taps
 
@@ -114,8 +141,7 @@ Controls and rows carry an `Action`. `Renderer` turns `open-app` into an intent 
 widget's settings (the app reads it with `takeOpenRequest`, or gets the `open` event while running). Every other
 action becomes a broadcast to `ActionReceiver`, which:
 
-- `service`: calls the service through `HaRest`, refreshes, and refreshes again a moment later for devices that
-  report late;
+- `service`: calls the service through `HaRest`, then refreshes in a burst (see Taps above);
 - `assist`: sends the widget's text to the conversation agent, stores the answer, and refreshes so the widget
   shows it;
 - `refresh`: refreshes.

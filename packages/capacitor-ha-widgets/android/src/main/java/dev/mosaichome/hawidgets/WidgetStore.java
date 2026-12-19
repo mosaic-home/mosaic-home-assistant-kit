@@ -3,6 +3,7 @@ package dev.mosaichome.hawidgets;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -90,7 +91,7 @@ public final class WidgetStore {
     }
 
     public static void remove(Context context, int widgetId) {
-        prefs(context).edit().remove("w." + widgetId).remove("v." + widgetId).remove("t." + widgetId).remove("a." + widgetId).apply();
+        prefs(context).edit().remove("w." + widgetId).remove("v." + widgetId).remove("t." + widgetId).remove("a." + widgetId).remove("n." + widgetId).apply();
         Pictures.forget(context, widgetId);
     }
 
@@ -105,12 +106,77 @@ public final class WidgetStore {
         return widget;
     }
 
-    /** Minutes between background refreshes; 0 turns them off. */
+    /** Minutes between background refreshes (15, WorkManager's shortest, unless the app chose another); 0 turns them off. */
     public static int interval(Context context) {
-        return prefs(context).getInt("interval", 30);
+        return prefs(context).getInt("interval", 15);
     }
 
     public static void setInterval(Context context, int minutes) {
         prefs(context).edit().putInt("interval", minutes).apply();
+    }
+
+    /** What a widget needed fetched at its last refresh (the engine's needs), for working out what it listens to. */
+    public static JSONArray needs(Context context, int widgetId) {
+        String raw = prefs(context).getString("n." + widgetId, null);
+        if (raw == null) return null;
+        try {
+            return new JSONArray(raw);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Keeps a widget's needs; true when they differ from what was kept before. */
+    public static boolean setNeeds(Context context, int widgetId, JSONArray needs) {
+        String raw = needs.toString();
+        if (raw.equals(prefs(context).getString("n." + widgetId, null))) return false;
+        prefs(context).edit().putString("n." + widgetId, raw).apply();
+        return true;
+    }
+
+    /** Whether "live while the screen is on" is turned on (off unless the person turns it on). */
+    public static boolean live(Context context) {
+        return prefs(context).getBoolean("live", false);
+    }
+
+    public static void setLive(Context context, boolean on) {
+        prefs(context).edit().putBoolean("live", on).apply();
+    }
+
+    /**
+     * Live mode's own counters since they were last cleared: {bytesIn, bytesOut, connectedMs, connects, events,
+     * redraws, since}. Bytes are the WebSocket's on the wire, without TLS overhead or the REST refreshes.
+     */
+    public static JSONObject liveStats(Context context) {
+        JSONObject stats = json(prefs(context).getString("live.stats", null));
+        return stats != null ? stats : clearedStats();
+    }
+
+    private static JSONObject clearedStats() {
+        try {
+            return new JSONObject().put("bytesIn", 0L).put("bytesOut", 0L).put("connectedMs", 0L).put("connects", 0)
+                    .put("events", 0).put("redraws", 0).put("since", System.currentTimeMillis());
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    static synchronized void addLiveStats(Context context, long bytesIn, long bytesOut, long connectedMs, int connects, int events, int redraws) {
+        JSONObject stats = liveStats(context);
+        try {
+            stats.put("bytesIn", stats.optLong("bytesIn") + bytesIn)
+                    .put("bytesOut", stats.optLong("bytesOut") + bytesOut)
+                    .put("connectedMs", stats.optLong("connectedMs") + connectedMs)
+                    .put("connects", stats.optInt("connects") + connects)
+                    .put("events", stats.optInt("events") + events)
+                    .put("redraws", stats.optInt("redraws") + redraws);
+        } catch (Exception ignored) {
+            // Plain numbers: cannot fail.
+        }
+        prefs(context).edit().putString("live.stats", stats.toString()).apply();
+    }
+
+    static synchronized void clearLiveStats(Context context) {
+        prefs(context).edit().putString("live.stats", clearedStats().toString()).apply();
     }
 }

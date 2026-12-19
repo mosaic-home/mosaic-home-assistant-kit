@@ -43,9 +43,23 @@ const theme: WidgetTheme = { mode: 'dark', light: palette, dark: palette, corner
 // Ask the launcher to place a widget; false when it can't (the person adds it from the widget list).
 const requested = await homeWidgets.pin(newConfig('thermostat', ['climate.hall']), theme);
 
-// Background updates every 30 minutes (0: only when tapped or the app opens).
-await homeWidgets.setInterval(30);
+// Background updates every 15 minutes, the default (0: only when tapped or the app opens).
+await homeWidgets.setInterval(15);
+
+// While the app is open, pass on the entities your own live connection saw change: widgets showing them redraw.
+await homeWidgets.statesChanged(['light.kitchen']);
+
+// Opt-in "live while the screen is on": a foreground service keeps one WebSocket to Home Assistant while the
+// screen is on, with a silent notification (asks for the notification permission on Android 13+).
+const live = await homeWidgets.setLive(true);
 ```
+
+Live mode adds a foreground service of type `specialUse` and the `FOREGROUND_SERVICE`,
+`FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` permissions to the app's
+manifest. An app that publishes on Google Play declares the service in Play Console (App content, foreground
+service permissions); an app that never offers the mode can drop them with
+`tools:node="remove"`. Tapping the notification opens the app; `takeOpenTarget()` or `onOpenLive` tell it to show
+the setting.
 
 When someone places a widget from the launcher, Android opens the plugin's `ConfigureActivity`, a Capacitor
 `BridgeActivity` that loads the app's own pages. The app calls `takeConfigureRequest()` to learn which widget is

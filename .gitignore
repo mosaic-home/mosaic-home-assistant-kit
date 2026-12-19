@@ -16,4 +16,5 @@ packages/capacitor-ha-widgets/android/src/main/java/dev/mosaichome/hawidgets/Pro
 packages/capacitor-ha-widgets/android/src/main/res/values/mhw_types.xml
 packages/capacitor-ha-widgets/android/src/main/res/xml/
 packages/capacitor-ha-widgets/android/src/main/res/drawable/mhw_type_*.xml
+packages/capacitor-ha-widgets/android/src/main/res/drawable/mhw_ic_live.xml
 packages/capacitor-ha-widgets/android/src/main/res/layout/mhw_preview_*.xml

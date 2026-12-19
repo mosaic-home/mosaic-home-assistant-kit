@@ -66,6 +66,28 @@ final class TokenScope {
         }
     }
 
+    /**
+     * Home Assistant's WebSocket API under {@code baseUrl}: ws:// for http, wss:// for https, at
+     * {@code <base path>/api/websocket}. Null for anything but a plain http(s) base (user info, a query or a
+     * fragment, another scheme), so the token sent on that socket only ever reaches the base itself.
+     */
+    static String webSocketUrl(String baseUrl) {
+        if (baseUrl == null) return null;
+        try {
+            URI base = new URI(baseUrl).normalize();
+            String scheme = base.getScheme() == null ? "" : base.getScheme().toLowerCase(Locale.ROOT);
+            if (!scheme.equals("http") && !scheme.equals("https")) return null;
+            if (base.getHost() == null || base.getRawUserInfo() != null || base.getRawQuery() != null || base.getRawFragment() != null) return null;
+            String path = trimTrailingSlashes(base.getRawPath() == null ? "" : base.getRawPath());
+            String url = (scheme.equals("https") ? "wss" : "ws") + "://" + base.getRawAuthority() + path + "/api/websocket";
+            // The same host, port and path as the base, checked as for any other URL that gets the token.
+            String asHttp = scheme + url.substring(url.indexOf("://"));
+            return isWithinBase(baseUrl, asHttp) ? url : null;
+        } catch (java.net.URISyntaxException e) {
+            return null;
+        }
+    }
+
     private static int effectivePort(URI uri, String scheme) {
         if (uri.getPort() >= 0) return uri.getPort();
         return scheme.equals("https") ? 443 : 80;

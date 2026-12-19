@@ -23,6 +23,7 @@ public class PinnedReceiver extends BroadcastReceiver {
         Refresher.redraw(context, widgetId, null);
         RefreshWorker.now(context, new int[] {widgetId});
         RefreshWorker.schedule(context);
+        LiveService.sync(context);
         HomeWidgetsPlugin.changed();
     }
 }

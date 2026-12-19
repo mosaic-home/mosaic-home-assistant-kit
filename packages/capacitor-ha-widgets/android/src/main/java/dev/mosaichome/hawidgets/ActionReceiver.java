@@ -3,16 +3,21 @@ package dev.mosaichome.hawidgets;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Handler;
-import android.os.Looper;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.TimeUnit;
 
 import dev.mosaichome.ha.HaRest;
 
 /**
- * A tap on a widget: calls the service the view named (then redraws, again a moment later for devices
- * that report late), redraws, or asks the assistant and shows the answer.
+ * A tap on a widget: calls the service the view named (then redraws at once, 2 s and 10 s later for
+ * devices that report late), redraws, or asks the assistant and shows the answer.
  */
 public class ActionReceiver extends BroadcastReceiver {
 
@@ -24,22 +29,29 @@ public class ActionReceiver extends BroadcastReceiver {
         if (widgetId == -1 || raw == null) return;
         Context app = context.getApplicationContext();
         PendingResult pending = goAsync();
+        // A tap on a widget may start the live-mode service again (Android allows it from a widget).
+        LiveService.sync(app);
         Refresher.EXECUTOR.execute(() -> {
+            boolean handedOn = false;
             try {
-                run(app, widgetId, new JSONObject(raw));
+                JSONObject action = new JSONObject(raw);
+                if ("service".equals(action.optString("kind"))) {
+                    handedOn = callService(app, widgetId, action, pending);
+                } else {
+                    run(app, widgetId, action);
+                }
             } catch (Exception ignored) {
                 // A bad action does nothing.
             } finally {
-                pending.finish();
+                if (!handedOn) pending.finish();
             }
         });
     }
 
+    private static final TapBurst BURST = new TapBurst();
+
     private static void run(Context context, int widgetId, JSONObject action) {
         switch (action.optString("kind")) {
-            case "service":
-                callService(context, widgetId, action);
-                break;
             case "assist":
                 ask(context, widgetId, action.optString("text"));
                 break;
@@ -56,23 +68,54 @@ public class ActionReceiver extends BroadcastReceiver {
         return HaRest.connect(context, account.optString("accountId"), account.optJSONArray("urls"), account.optString("clientId"));
     }
 
-    private static void callService(Context context, int widgetId, JSONObject action) {
+    /**
+     * Calls the service, then refreshes the widgets it touches at once, 2 s and 10 s later (devices that
+     * report late). True when the burst took over `pending`, which it finishes after its last refresh.
+     */
+    private static boolean callService(Context context, int widgetId, JSONObject action, PendingResult pending) {
+        JSONObject data = action.optJSONObject("data");
         try {
-            HaRest.callService(connect(context), action.getString("domain"), action.getString("service"), action.optJSONObject("data"));
+            HaRest.callService(connect(context), action.getString("domain"), action.getString("service"), data);
         } catch (HaRest.Failure failure) {
             Refresher.redraw(context, widgetId, failure.getMessage());
-            return;
+            return false;
         } catch (Exception e) {
-            return;
+            return false;
         }
-        try {
-            Thread.sleep(600);
-        } catch (InterruptedException ignored) {
-            Thread.currentThread().interrupt();
+        int[] targets = targets(context, widgetId, data);
+        TapBurst.Step[] steps = BURST.tap(System.currentTimeMillis());
+        for (TapBurst.Step step : steps) {
+            boolean last = TapBurst.isLast(steps, step);
+            long delay = Math.max(0, step.at - System.currentTimeMillis());
+            LiveUpdates.TIMER.schedule(() -> Refresher.EXECUTOR.execute(() -> {
+                try {
+                    // While the live connection is up, it redraws late reports itself: only the first refresh runs.
+                    boolean first = step == steps[0];
+                    if (BURST.isCurrent(step) && (first || !LiveService.isConnected())) Refresher.refresh(context, targets);
+                } finally {
+                    if (last) pending.finish();
+                }
+            }), delay, TimeUnit.MILLISECONDS);
         }
-        // Other widgets may show the same entity: update them all, then once more for slow devices.
-        Refresher.refresh(context, null);
-        new Handler(Looper.getMainLooper()).postDelayed(() -> Refresher.refreshAsync(context, null), 4_000);
+        return true;
+    }
+
+    /** The tapped widget and every other one showing an entity the service call names; all of them when it names none. */
+    private static int[] targets(Context context, int widgetId, JSONObject data) {
+        List<String> entities = new ArrayList<>();
+        Object entityId = data == null ? null : data.opt("entity_id");
+        if (entityId instanceof String) entities.add((String) entityId);
+        if (entityId instanceof JSONArray) {
+            for (int i = 0; i < ((JSONArray) entityId).length(); i++) entities.add(((JSONArray) entityId).optString(i));
+        }
+        if (entities.isEmpty()) return null;
+        Set<Integer> ids = new TreeSet<>();
+        ids.add(widgetId);
+        for (int id : Listeners.affected(LiveUpdates.listens(context), entities)) ids.add(id);
+        int[] out = new int[ids.size()];
+        int i = 0;
+        for (int id : ids) out[i++] = id;
+        return out;
     }
 
     private static void ask(Context context, int widgetId, String text) {

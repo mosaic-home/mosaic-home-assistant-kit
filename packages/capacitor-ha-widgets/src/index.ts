@@ -74,6 +74,34 @@ export interface LauncherInfo {
   palette?: { light: Partial<WidgetPalette>; dark: Partial<WidgetPalette> };
 }
 
+/** Live mode's own counters since they were last cleared. */
+export interface LiveStats {
+  /** WebSocket bytes on the wire (no TLS overhead, no REST refreshes). */
+  bytesIn: number;
+  bytesOut: number;
+  /** Time connected, in ms. */
+  connectedMs: number;
+  connects: number;
+  /** State-change events received. */
+  events: number;
+  /** Widget redraws they asked for. */
+  redraws: number;
+  /** When the counters were cleared (epoch ms). */
+  since: number;
+}
+
+/** "Live while the screen is on": whether it is turned on, running and connected. */
+export interface LiveState {
+  on: boolean;
+  /** Its foreground service runs (it stays, idle, while the screen is off). */
+  running: boolean;
+  /** Its connection to Home Assistant is up (only while the screen is on). */
+  connected: boolean;
+  /** Whether its notification may show (Android 13+ asks). */
+  notifications: boolean;
+  stats: LiveStats;
+}
+
 interface HomeWidgetsPlugin {
   isSupported(): Promise<{ engine: boolean; pinning: boolean }>;
   launcher(): Promise<LauncherInfo>;
@@ -86,10 +114,21 @@ interface HomeWidgetsPlugin {
   getInterval(): Promise<{ minutes: number }>;
   takeConfigureRequest(): Promise<{ widgetId: number | null; type: string | null; config?: WidgetConfig | null; theme?: WidgetTheme | null }>;
   finishConfigure(options: { widgetId: number; config?: WidgetConfig; theme?: WidgetTheme }): Promise<void>;
-  takeOpenRequest(): Promise<{ widgetId: number | null }>;
+  takeOpenRequest(): Promise<{ widgetId?: number | null; target?: string }>;
+  getLive(): Promise<LiveState>;
+  setLive(options: { on: boolean; clearStats?: boolean }): Promise<LiveState>;
+  statesChanged(options: { entityIds: string[] }): Promise<{ redrawn: number }>;
   addListener(event: 'changed', listener: () => void): Promise<PluginListenerHandle>;
-  addListener(event: 'open', listener: (event: { widgetId: number }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'open', listener: (event: { widgetId?: number; target?: string }) => void): Promise<PluginListenerHandle>;
 }
+
+const LIVE_OFF: LiveState = {
+  on: false,
+  running: false,
+  connected: false,
+  notifications: false,
+  stats: { bytesIn: 0, bytesOut: 0, connectedMs: 0, connects: 0, events: 0, redraws: 0, since: 0 },
+};
 
 const plugin = registerPlugin<HomeWidgetsPlugin>('HomeWidgets');
 const native = Capacitor.getPlatform() === 'android';
@@ -144,9 +183,34 @@ export const homeWidgets = {
   },
   /** The widget whose tap opened the app, once. */
   async takeOpenRequest(): Promise<number | null> {
+    const open = await homeWidgets.takeOpenTarget();
+    return open && 'widgetId' in open ? open.widgetId : null;
+  },
+  /** What opened the app, once: a widget's tap, or live mode's notification (`live`, to show its setting). */
+  async takeOpenTarget(): Promise<{ widgetId: number } | { target: 'live' } | null> {
     if (!native) return null;
-    const { widgetId } = await plugin.takeOpenRequest();
-    return typeof widgetId === 'number' ? widgetId : null;
+    const request = await plugin.takeOpenRequest();
+    if (typeof request.widgetId === 'number') return { widgetId: request.widgetId };
+    return request.target === 'live' ? { target: 'live' } : null;
+  },
+  /** "Live while the screen is on": whether it is on, running, connected, and its counters. */
+  async getLive(): Promise<LiveState> {
+    return native ? plugin.getLive() : LIVE_OFF;
+  },
+  /**
+   * Turns "live while the screen is on" on or off. Turning it on asks to show notifications first (Android 13+);
+   * the mode runs either way. `clearStats` starts its counters again.
+   */
+  async setLive(on: boolean, options: { clearStats?: boolean } = {}): Promise<LiveState> {
+    return native ? plugin.setLive({ on, ...options }) : LIVE_OFF;
+  },
+  /**
+   * Entities the app's own live connection saw change: home-screen widgets showing them redraw (left to live
+   * mode while its connection is up). Resolves with how many widgets will redraw.
+   */
+  async statesChanged(entityIds: string[]): Promise<number> {
+    if (!native || entityIds.length === 0) return 0;
+    return (await plugin.statesChanged({ entityIds })).redrawn;
   },
   async onChanged(listener: () => void): Promise<() => void> {
     if (!native) return () => undefined;
@@ -155,7 +219,17 @@ export const homeWidgets = {
   },
   async onOpen(listener: (widgetId: number) => void): Promise<() => void> {
     if (!native) return () => undefined;
-    const handle = await plugin.addListener('open', (event) => listener(event.widgetId));
+    const handle = await plugin.addListener('open', (event) => {
+      if (typeof event.widgetId === 'number') listener(event.widgetId);
+    });
+    return () => void handle.remove();
+  },
+  /** Live mode's notification was tapped while the app runs: show the setting that turns it off. */
+  async onOpenLive(listener: () => void): Promise<() => void> {
+    if (!native) return () => undefined;
+    const handle = await plugin.addListener('open', (event) => {
+      if (event.target === 'live') listener();
+    });
     return () => void handle.remove();
   },
 };

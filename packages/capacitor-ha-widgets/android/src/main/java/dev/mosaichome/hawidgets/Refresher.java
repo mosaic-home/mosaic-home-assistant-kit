@@ -119,16 +119,19 @@ final class Refresher {
             }
             if (configured.isEmpty()) return;
             JSONObject engineContext = context(account);
+            boolean needsChanged = false;
             try (Engine engine = Engine.open(context)) {
-                HaRest.Session session = HaRest.connect(context, account.optString("accountId"), account.optJSONArray("urls"), account.optString("clientId"));
-                Fetcher fetcher = new Fetcher(context, session);
                 Map<Integer, JSONArray> needs = new HashMap<>();
                 int states = 0;
                 for (int id : configured) {
                     JSONArray list = engine.needs(WidgetStore.widget(context, id).optJSONObject("config"), engineContext);
                     needs.put(id, list);
+                    // Kept so live updates know which entity changes this widget is about.
+                    needsChanged |= WidgetStore.setNeeds(context, id, list);
                     states += Fetcher.stateCount(list);
                 }
+                HaRest.Session session = HaRest.connect(context, account.optString("accountId"), account.optJSONArray("urls"), account.optString("clientId"));
+                Fetcher fetcher = new Fetcher(context, session);
                 if (states > 3) fetcher.preloadStates();
                 for (int id : configured) {
                     try {
@@ -145,6 +148,8 @@ final class Refresher {
             } catch (RuntimeException e) {
                 for (int id : configured) redraw(context, id, "Couldn't update");
             }
+            // What the widgets listen to changed: the live connection subscribes again.
+            if (needsChanged) LiveService.sync(context);
         }
     }
 
@@ -173,5 +178,9 @@ final class Refresher {
         }
         WidgetStore.setView(context, id, view);
         AppWidgetManager.getInstance(context).updateAppWidget(id, Renderer.render(context, id, widget, view, null));
+        // A running timer counts down on the widget by itself; one refresh just after it ends shows what follows.
+        long countdown = view.optLong("countdown", 0);
+        long left = countdown - System.currentTimeMillis();
+        if (left > 0) RefreshWorker.after(context, id, left + 1_500);
     }
 }

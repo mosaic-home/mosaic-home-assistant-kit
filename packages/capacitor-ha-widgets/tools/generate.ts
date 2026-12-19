@@ -161,12 +161,28 @@ ${WIDGET_TYPES.map((t) => `            case "${t.id}":\n                return $
 `,
 );
 
+// The live-mode notification's icon (monochrome, as Android wants for notifications).
+write(
+  'res/drawable/mhw_ic_live.xml',
+  `${header}<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">\n    <path android:fillColor="#FFFFFFFF" android:pathData="${iconPathFor('access-point')}" />\n</vector>\n`,
+);
+
+/** What Play reviewers read for the special-use foreground service (PROPERTY_SPECIAL_USE_FGS_SUBTYPE). */
+const LIVE_SUBTYPE =
+  'Opt-in setting: while the screen is on, keeps one connection to the user&apos;s own Home Assistant so home-screen widgets show changes within seconds; closes with the screen off.';
+
 write(
   'AndroidManifest.xml',
   `${header}<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- "Live while the screen is on" (off unless the person turns it on): a foreground service and its notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Puts the background schedule and live mode back after a restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>
         <!-- The launcher opens this to set up a widget it is placing: the app's own pages. -->
@@ -185,6 +201,22 @@ write(
 
         <receiver android:name="dev.mosaichome.hawidgets.ActionReceiver" android:exported="false" />
         <receiver android:name="dev.mosaichome.hawidgets.PinnedReceiver" android:exported="false" />
+        <receiver android:name="dev.mosaichome.hawidgets.BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Keeps one connection to Home Assistant while the screen is on, only when the person turned it on. -->
+        <service
+            android:name="dev.mosaichome.hawidgets.LiveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="${LIVE_SUBTYPE}" />
+        </service>
 ${WIDGET_TYPES.map(
   (t) => `
         <receiver

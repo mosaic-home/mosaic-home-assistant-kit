@@ -3,7 +3,8 @@
 A Capacitor plugin for Home Assistant apps on Android: Home Assistant's own login page in a native WebView,
 token storage encrypted with an Android Keystore key, finding Home Assistant on the network over mDNS, and native
 HTTP for REST calls. Native code (widgets, background work) gets a small REST client, `HaRest`, that reads the same
-tokens.
+tokens, and a small WebSocket client, `WebSocketClient`, for Home Assistant's WebSocket API at
+`HaRest.webSocketUrl(session)`.
 
 Part of the [Mosaic Home Assistant kit](https://github.com/mosaic-home/mosaic-home-assistant-kit).
 

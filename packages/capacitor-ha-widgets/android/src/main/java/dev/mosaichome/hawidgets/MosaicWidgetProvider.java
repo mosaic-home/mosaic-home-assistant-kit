@@ -21,6 +21,7 @@ public abstract class MosaicWidgetProvider extends AppWidgetProvider {
         for (int id : ids) Refresher.redraw(context, id, null);
         RefreshWorker.now(context, ids);
         RefreshWorker.schedule(context);
+        LiveService.sync(context);
     }
 
     @Override
@@ -31,6 +32,7 @@ public abstract class MosaicWidgetProvider extends AppWidgetProvider {
     @Override
     public void onDeleted(Context context, int[] ids) {
         for (int id : ids) WidgetStore.remove(context, id);
+        LiveService.sync(context);
     }
 
     @Override
@@ -41,6 +43,7 @@ public abstract class MosaicWidgetProvider extends AppWidgetProvider {
     @Override
     public void onDisabled(Context context) {
         RefreshWorker.schedule(context);
+        LiveService.sync(context);
     }
 
     /** After a backup is restored onto a new phone, widgets come back with new ids: move their settings. */
