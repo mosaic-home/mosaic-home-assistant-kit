@@ -1,0 +1,238 @@
+# kind|inputs…|expected (sizing.ts and Sizing.java must both give these)
+class|57|102|small
+class|82|160|tall
+class|57|220|tall
+class|80|100|small
+class|130|102|short
+class|276|102|short
+class|276|80|wide
+class|181|160|medium
+class|280|160|short
+class|378|160|short
+class|130|220|medium
+class|181|336|large
+class|276|220|large
+class|378|336|large
+class|130|338|large
+class|100|60|small
+class|150|120|short
+value|Unavailable||106|100|45|13|18
+value|7||250|300|57|13|57
+value|12.4|°C|106|30|45|13|24
+value|On||62|60|28|11|28
+value|Armed away||62|22|28|11|11
+value|21.5|°C|157|200|45|13|45
+value|Off||300|10|28|13|13
+value|Cotton 40° eco||106|80|45|13|14
+buttons|3|106|2
+buttons|2|30|0
+buttons|1|30|0
+buttons|3|300|3
+buttons|3|157|3
+buttons|2|102|2
+header|130|220|Hall|false|false|true|1|65
+header|130|220|Hall|true|true|true|1|89
+header|130|220|Living room ceiling spotlights|false|false|true|2|84
+header|130|220|Living room ceiling spotlights|true|true|true|2|108
+header|130|220|Bedroom Thermostat|false|false|true|2|84
+header|130|220|Bedroom Thermostat|true|true|true|2|108
+header|181|160|Hall|false|false|true|1|65
+header|181|160|Hall|true|true|true|1|89
+header|181|160|Living room ceiling spotlights|false|false|true|2|84
+header|181|160|Living room ceiling spotlights|true|true|true|2|108
+header|181|160|Bedroom Thermostat|false|false|true|2|84
+header|181|160|Bedroom Thermostat|true|true|true|2|108
+header|276|220|Hall|false|false|false|1|40
+header|276|220|Hall|true|true|false|1|48
+header|276|220|Living room ceiling spotlights|false|false|false|2|40
+header|276|220|Living room ceiling spotlights|true|true|false|2|54
+header|276|220|Bedroom Thermostat|false|false|false|1|40
+header|276|220|Bedroom Thermostat|true|true|false|2|54
+header|378|336|Hall|false|false|false|1|40
+header|378|336|Hall|true|true|false|1|48
+header|378|336|Living room ceiling spotlights|false|false|false|1|40
+header|378|336|Living room ceiling spotlights|true|true|false|2|54
+header|378|336|Bedroom Thermostat|false|false|false|1|40
+header|378|336|Bedroom Thermostat|true|true|false|1|48
+header|130|102|Hall|false|false|false|1|40
+header|130|102|Hall|true|true|false|1|40
+header|130|102|Living room ceiling spotlights|false|false|false|1|40
+header|130|102|Living room ceiling spotlights|true|true|false|1|40
+header|130|102|Bedroom Thermostat|false|false|false|1|40
+header|130|102|Bedroom Thermostat|true|true|false|1|40
+tile|57|102|Kitchen|false|70%||false|false|0|false|18|0|1|false|false|1|false
+tile|57|102|Coffee machine|false|On||false|false|0|true|18|0|1|false|false|1|false
+tile|57|102|Kitchen|false|70%||true|true|3|true|18|0|1|false|false|1|false
+tile|57|102|Washer|true|Cotton 40° eco||false|false|2|false|13|0|2|false|false|1|false
+tile|57|102|Alarm|false|Armed away||false|false|0|false|13|0|2|false|false|1|false
+tile|57|102|Outside temperature|false|12.4|°C|true|false|0|false|14|0|1|false|false|1|false
+tile|57|102|Living Room RGBWW Lights|false|71%||false|true|3|true|18|0|1|false|false|1|false
+tile|57|102|Living Room Fan|false|Off||false|false|2|true|18|0|1|false|false|1|false
+tile|57|102|volume|false|42||false|true|2|false|18|0|1|false|false|1|false
+tile|57|102|Hall Window|false|Open 10%||false|true|3|false|13|0|2|false|false|1|false
+tile|82|160|Kitchen|false|70%||false|false|0|false|28|0|1|false|false|1|false
+tile|82|160|Coffee machine|false|On||false|false|0|true|18|0|1|true|false|1|false
+tile|82|160|Kitchen|false|70%||true|true|3|true|18|0|1|true|false|1|false
+tile|82|160|Washer|true|Cotton 40° eco||false|false|2|false|20|0|2|false|false|1|false
+tile|82|160|Alarm|false|Armed away||false|false|0|false|18|0|2|false|false|1|false
+tile|82|160|Outside temperature|false|12.4|°C|true|false|0|false|18|0|1|false|false|1|false
+tile|82|160|Living Room RGBWW Lights|false|71%||false|true|3|true|18|0|1|true|false|1|false
+tile|82|160|Living Room Fan|false|Off||false|false|2|true|18|0|1|true|false|1|false
+tile|82|160|volume|false|42||false|true|2|false|28|0|1|false|false|1|false
+tile|82|160|Hall Window|false|Open 10%||false|true|3|false|20|0|2|false|false|1|false
+tile|57|220|Kitchen|false|70%||false|false|0|false|18|0|1|false|false|1|false
+tile|57|220|Coffee machine|false|On||false|false|0|true|28|0|1|true|false|1|false
+tile|57|220|Kitchen|false|70%||true|true|3|true|18|0|1|true|false|1|false
+tile|57|220|Washer|true|Cotton 40° eco||false|false|2|false|12|0|2|false|false|1|false
+tile|57|220|Alarm|false|Armed away||false|false|0|false|11|0|1|false|false|1|false
+tile|57|220|Outside temperature|false|12.4|°C|true|false|0|false|11|0|1|false|false|1|false
+tile|57|220|Living Room RGBWW Lights|false|71%||false|true|3|true|20|0|1|true|false|1|false
+tile|57|220|Living Room Fan|false|Off||false|false|2|true|28|0|1|true|false|1|false
+tile|57|220|volume|false|42||false|true|2|false|28|0|1|false|false|1|false
+tile|57|220|Hall Window|false|Open 10%||false|true|3|false|14|0|2|false|false|1|false
+tile|80|100|Kitchen|false|70%||false|false|0|false|18|0|1|false|false|1|false
+tile|80|100|Coffee machine|false|On||false|false|0|true|18|0|1|false|false|1|false
+tile|80|100|Kitchen|false|70%||true|true|3|true|18|0|1|false|false|1|false
+tile|80|100|Washer|true|Cotton 40° eco||false|false|2|false|13|0|2|false|false|1|false
+tile|80|100|Alarm|false|Armed away||false|false|0|false|13|0|2|false|false|1|false
+tile|80|100|Outside temperature|false|12.4|°C|true|false|0|false|18|0|1|false|false|1|false
+tile|80|100|Living Room RGBWW Lights|false|71%||false|true|3|true|18|0|1|false|false|1|false
+tile|80|100|Living Room Fan|false|Off||false|false|2|true|18|0|1|false|false|1|false
+tile|80|100|volume|false|42||false|true|2|false|18|0|1|false|false|1|false
+tile|80|100|Hall Window|false|Open 10%||false|true|3|false|14|0|1|false|false|1|false
+tile|130|102|Kitchen|false|70%||false|false|0|false|28|0|1|false|false|1|false
+tile|130|102|Coffee machine|false|On||false|false|0|true|28|0|1|true|false|1|false
+tile|130|102|Kitchen|false|70%||true|true|3|true|24|0|1|true|false|1|false
+tile|130|102|Washer|true|Cotton 40° eco||false|false|2|false|14|0|1|false|false|1|false
+tile|130|102|Alarm|false|Armed away||false|false|0|false|16|0|1|false|false|1|false
+tile|130|102|Outside temperature|false|12.4|°C|true|false|0|false|28|0|1|false|false|1|false
+tile|130|102|Living Room RGBWW Lights|false|71%||false|true|3|true|24|0|1|true|false|1|false
+tile|130|102|Living Room Fan|false|Off||false|false|2|true|28|0|1|true|false|1|false
+tile|130|102|volume|false|42||false|true|2|false|28|0|1|false|false|1|false
+tile|130|102|Hall Window|false|Open 10%||false|true|3|false|20|0|1|false|false|1|false
+tile|276|102|Kitchen|false|70%||false|false|0|false|28|0|1|false|false|1|false
+tile|276|102|Coffee machine|false|On||false|false|0|true|28|0|1|true|false|1|false
+tile|276|102|Kitchen|false|70%||true|true|3|true|28|2|1|true|false|1|false
+tile|276|102|Washer|true|Cotton 40° eco||false|false|2|false|20|2|1|false|false|1|false
+tile|276|102|Alarm|false|Armed away||false|false|0|false|28|0|1|false|false|1|false
+tile|276|102|Outside temperature|false|12.4|°C|true|false|0|false|28|0|1|false|false|1|false
+tile|276|102|Living Room RGBWW Lights|false|71%||false|true|3|true|28|2|1|true|false|1|false
+tile|276|102|Living Room Fan|false|Off||false|false|2|true|28|2|1|true|false|1|false
+tile|276|102|volume|false|42||false|true|2|false|28|2|1|false|false|1|false
+tile|276|102|Hall Window|false|Open 10%||false|true|3|false|20|3|1|false|false|1|false
+tile|276|80|Kitchen|false|70%||false|false|0|false|16|0|1|false|false|1|false
+tile|276|80|Coffee machine|false|On||false|false|0|true|16|0|1|true|false|1|false
+tile|276|80|Kitchen|false|70%||true|true|3|true|16|0|1|true|false|1|false
+tile|276|80|Washer|true|Cotton 40° eco||false|false|2|false|16|2|1|false|false|1|false
+tile|276|80|Alarm|false|Armed away||false|false|0|false|16|0|1|false|false|1|false
+tile|276|80|Outside temperature|false|12.4|°C|true|false|0|false|16|0|1|false|false|1|false
+tile|276|80|Living Room RGBWW Lights|false|71%||false|true|3|true|16|0|1|true|false|1|false
+tile|276|80|Living Room Fan|false|Off||false|false|2|true|16|0|1|true|false|1|false
+tile|276|80|volume|false|42||false|true|2|false|16|2|1|false|false|1|false
+tile|276|80|Hall Window|false|Open 10%||false|true|3|false|16|2|1|false|false|1|false
+tile|181|160|Kitchen|false|70%||false|false|0|false|45|0|1|false|false|1|false
+tile|181|160|Coffee machine|false|On||false|false|0|true|45|0|1|true|false|1|false
+tile|181|160|Kitchen|false|70%||true|true|3|true|20|0|1|true|false|1|false
+tile|181|160|Washer|true|Cotton 40° eco||false|false|2|false|16|2|2|false|true|1|false
+tile|181|160|Alarm|false|Armed away||false|false|0|false|24|0|1|false|false|1|false
+tile|181|160|Outside temperature|false|12.4|°C|true|false|0|false|20|0|1|false|false|2|false
+tile|181|160|Living Room RGBWW Lights|false|71%||false|true|3|true|28|2|1|true|true|1|false
+tile|181|160|Living Room Fan|false|Off||false|false|2|true|28|2|1|true|true|1|false
+tile|181|160|volume|false|42||false|true|2|false|28|2|1|false|true|1|false
+tile|181|160|Hall Window|false|Open 10%||false|true|3|false|20|2|2|false|true|1|false
+tile|280|160|Kitchen|false|70%||false|false|0|false|28|0|1|false|false|1|false
+tile|280|160|Coffee machine|false|On||false|false|0|true|28|0|1|true|false|1|false
+tile|280|160|Kitchen|false|70%||true|true|3|true|28|2|1|true|false|1|true
+tile|280|160|Washer|true|Cotton 40° eco||false|false|2|false|20|2|1|false|false|1|false
+tile|280|160|Alarm|false|Armed away||false|false|0|false|28|0|1|false|false|1|false
+tile|280|160|Outside temperature|false|12.4|°C|true|false|0|false|28|0|1|false|false|1|false
+tile|280|160|Living Room RGBWW Lights|false|71%||false|true|3|true|28|2|1|true|false|1|true
+tile|280|160|Living Room Fan|false|Off||false|false|2|true|28|2|1|true|false|1|false
+tile|280|160|volume|false|42||false|true|2|false|28|2|1|false|false|1|true
+tile|280|160|Hall Window|false|Open 10%||false|true|3|false|20|3|1|false|false|1|true
+tile|378|160|Kitchen|false|70%||false|false|0|false|28|0|1|false|false|1|false
+tile|378|160|Coffee machine|false|On||false|false|0|true|28|0|1|true|false|1|false
+tile|378|160|Kitchen|false|70%||true|true|3|true|28|3|1|true|false|1|true
+tile|378|160|Washer|true|Cotton 40° eco||false|false|2|false|28|2|1|false|false|1|false
+tile|378|160|Alarm|false|Armed away||false|false|0|false|28|0|1|false|false|1|false
+tile|378|160|Outside temperature|false|12.4|°C|true|false|0|false|28|0|1|false|false|1|false
+tile|378|160|Living Room RGBWW Lights|false|71%||false|true|3|true|28|3|1|true|false|1|true
+tile|378|160|Living Room Fan|false|Off||false|false|2|true|28|2|1|true|false|1|false
+tile|378|160|volume|false|42||false|true|2|false|28|2|1|false|false|1|true
+tile|378|160|Hall Window|false|Open 10%||false|true|3|false|28|3|1|false|false|1|true
+tile|130|220|Kitchen|false|70%||false|false|0|false|45|0|1|false|false|1|false
+tile|130|220|Coffee machine|false|On||false|false|0|true|45|0|1|true|false|2|false
+tile|130|220|Kitchen|false|70%||true|true|3|true|20|2|1|true|false|1|false
+tile|130|220|Washer|true|Cotton 40° eco||false|false|2|false|20|2|2|false|false|1|false
+tile|130|220|Alarm|false|Armed away||false|false|0|false|28|0|2|false|false|1|false
+tile|130|220|Outside temperature|false|12.4|°C|true|false|0|false|45|0|1|false|false|2|false
+tile|130|220|Living Room RGBWW Lights|false|71%||false|true|3|true|20|2|1|true|false|2|false
+tile|130|220|Living Room Fan|false|Off||false|false|2|true|28|2|1|true|false|2|false
+tile|130|220|volume|false|42||false|true|2|false|36|2|1|false|false|1|false
+tile|130|220|Hall Window|false|Open 10%||false|true|3|false|20|2|1|false|false|1|false
+tile|181|336|Kitchen|false|70%||false|false|0|false|57|0|1|false|false|1|false
+tile|181|336|Coffee machine|false|On||false|false|0|true|57|0|1|true|false|1|false
+tile|181|336|Kitchen|false|70%||true|true|3|true|57|3|1|true|false|1|false
+tile|181|336|Washer|true|Cotton 40° eco||false|false|2|false|28|2|2|false|false|1|false
+tile|181|336|Alarm|false|Armed away||false|false|0|false|24|0|1|false|false|1|false
+tile|181|336|Outside temperature|false|12.4|°C|true|false|0|false|57|0|1|false|false|2|false
+tile|181|336|Living Room RGBWW Lights|false|71%||false|true|3|true|57|3|1|true|false|2|false
+tile|181|336|Living Room Fan|false|Off||false|false|2|true|57|2|1|true|false|1|false
+tile|181|336|volume|false|42||false|true|2|false|57|2|1|false|false|1|false
+tile|181|336|Hall Window|false|Open 10%||false|true|3|false|28|3|1|false|false|1|false
+tile|276|220|Kitchen|false|70%||false|false|0|false|57|0|1|false|false|1|false
+tile|276|220|Coffee machine|false|On||false|false|0|true|57|0|1|true|false|1|false
+tile|276|220|Kitchen|false|70%||true|true|3|true|36|3|1|true|false|1|false
+tile|276|220|Washer|true|Cotton 40° eco||false|false|2|false|28|2|1|false|false|1|false
+tile|276|220|Alarm|false|Armed away||false|false|0|false|36|0|1|false|false|1|false
+tile|276|220|Outside temperature|false|12.4|°C|true|false|0|false|57|0|1|false|false|1|false
+tile|276|220|Living Room RGBWW Lights|false|71%||false|true|3|true|57|3|1|true|false|2|false
+tile|276|220|Living Room Fan|false|Off||false|false|2|true|57|2|1|true|false|1|false
+tile|276|220|volume|false|42||false|true|2|false|57|2|1|false|false|1|false
+tile|276|220|Hall Window|false|Open 10%||false|true|3|false|45|3|1|false|false|1|false
+tile|378|336|Kitchen|false|70%||false|false|0|false|57|0|1|false|false|1|false
+tile|378|336|Coffee machine|false|On||false|false|0|true|57|0|1|true|false|1|false
+tile|378|336|Kitchen|false|70%||true|true|3|true|57|3|1|true|false|1|false
+tile|378|336|Washer|true|Cotton 40° eco||false|false|2|false|45|2|1|false|false|1|false
+tile|378|336|Alarm|false|Armed away||false|false|0|false|57|0|1|false|false|1|false
+tile|378|336|Outside temperature|false|12.4|°C|true|false|0|false|57|0|1|false|false|1|false
+tile|378|336|Living Room RGBWW Lights|false|71%||false|true|3|true|57|3|1|true|false|1|false
+tile|378|336|Living Room Fan|false|Off||false|false|2|true|57|2|1|true|false|1|false
+tile|378|336|volume|false|42||false|true|2|false|57|2|1|false|false|1|false
+tile|378|336|Hall Window|false|Open 10%||false|true|3|false|57|3|1|false|false|1|false
+tile|130|338|Kitchen|false|70%||false|false|0|false|45|0|1|false|false|1|false
+tile|130|338|Coffee machine|false|On||false|false|0|true|57|0|1|true|false|2|false
+tile|130|338|Kitchen|false|70%||true|true|3|true|45|2|1|true|false|1|false
+tile|130|338|Washer|true|Cotton 40° eco||false|false|2|false|28|2|2|false|false|1|false
+tile|130|338|Alarm|false|Armed away||false|false|0|false|28|0|2|false|false|1|false
+tile|130|338|Outside temperature|false|12.4|°C|true|false|0|false|45|0|1|false|false|2|false
+tile|130|338|Living Room RGBWW Lights|false|71%||false|true|3|true|57|2|1|true|false|2|false
+tile|130|338|Living Room Fan|false|Off||false|false|2|true|57|2|1|true|false|2|false
+tile|130|338|volume|false|42||false|true|2|false|57|2|1|false|false|1|false
+tile|130|338|Hall Window|false|Open 10%||false|true|3|false|28|2|2|false|false|1|false
+tile|100|60|Kitchen|false|70%||false|false|0|false|18|0|1|false|false|1|false
+tile|100|60|Coffee machine|false|On||false|false|0|true|18|0|1|false|false|1|false
+tile|100|60|Kitchen|false|70%||true|true|3|true|18|0|1|false|false|1|false
+tile|100|60|Washer|true|Cotton 40° eco||false|false|2|false|13|0|2|false|false|1|false
+tile|100|60|Alarm|false|Armed away||false|false|0|false|14|0|1|false|false|1|false
+tile|100|60|Outside temperature|false|12.4|°C|true|false|0|false|18|0|1|false|false|1|false
+tile|100|60|Living Room RGBWW Lights|false|71%||false|true|3|true|18|0|1|false|false|1|false
+tile|100|60|Living Room Fan|false|Off||false|false|2|true|18|0|1|false|false|1|false
+tile|100|60|volume|false|42||false|true|2|false|18|0|1|false|false|1|false
+tile|100|60|Hall Window|false|Open 10%||false|true|3|false|18|0|1|false|false|1|false
+tile|150|120|Kitchen|false|70%||false|false|0|false|28|0|1|false|false|1|false
+tile|150|120|Coffee machine|false|On||false|false|0|true|28|0|1|true|false|1|false
+tile|150|120|Kitchen|false|70%||true|true|3|true|28|0|1|true|false|1|true
+tile|150|120|Washer|true|Cotton 40° eco||false|false|2|false|16|0|1|false|false|1|false
+tile|150|120|Alarm|false|Armed away||false|false|0|false|20|0|1|false|false|1|false
+tile|150|120|Outside temperature|false|12.4|°C|true|false|0|false|28|0|1|false|false|1|false
+tile|150|120|Living Room RGBWW Lights|false|71%||false|true|3|true|28|0|1|true|false|1|true
+tile|150|120|Living Room Fan|false|Off||false|false|2|true|28|0|1|true|false|1|false
+tile|150|120|volume|false|42||false|true|2|false|28|0|1|false|false|1|true
+tile|150|120|Hall Window|false|Open 10%||false|true|3|false|28|0|1|false|false|1|true
+list|220|2|false|2|0
+list|220|7|false|2|5
+list|220|7|true|1|6
+list|336|9|false|5|4
+list|336|3|true|3|0
+list|160|4|false|1|3

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A widget that follows the phone's light or dark mode: the renderer fills both trees, one in the light
+  colours and one in the dark. The launcher inflates this file or its layout-night twin, which differ only in
+  which tree shows, so switching modes recolours the widget with no refresh.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mhw_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Light mode. -->
+    <FrameLayout
+        android:id="@+id/mhw_day"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/mhw_bg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/mhw_bg_system" />
+
+        <ImageView
+            android:id="@+id/mhw_picture"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/mhw_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_gravity="bottom"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/mhw_scrim"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/mhw_content"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="12dp" />
+    </FrameLayout>
+
+    <!-- Dark mode. -->
+    <FrameLayout
+        android:id="@+id/mhw_night"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/mhw_bg_n"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/mhw_bg_system" />
+
+        <ImageView
+            android:id="@+id/mhw_picture_n"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/mhw_scrim_n"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_gravity="bottom"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/mhw_scrim"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/mhw_content_n"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="12dp" />
+    </FrameLayout>
+</FrameLayout>

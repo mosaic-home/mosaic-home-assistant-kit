@@ -42,15 +42,31 @@ final class Renderer {
     private final Context context;
     private final int widgetId;
     private final JSONObject view;
-    private final Theme theme;
+    /** The colours being drawn with: the light theme's, then the dark one's, for widgets that follow the phone. */
+    private Theme theme;
+    private final Theme day;
+    /** The dark theme, or null when the widget has one fixed theme (one tree). */
+    private final Theme night;
     private final String notice;
+    /** The tree being filled: the light one's views, or the dark one's (mhw_root's two trees). */
+    private int contentId = R.id.mhw_content;
+    private int bgId = R.id.mhw_bg;
+    private int pictureId = R.id.mhw_picture;
+    private int scrimId = R.id.mhw_scrim;
+    /** A picture made for one size, shared by both trees so it is sent once. */
+    private final Map<String, Bitmap> shared = new HashMap<>();
     private final float density;
+    /** The size being built, in dp (one build at a time). */
+    private float buildW;
+    private float buildH;
 
-    private Renderer(Context context, int widgetId, JSONObject view, Theme theme, String notice) {
+    private Renderer(Context context, int widgetId, JSONObject view, Theme day, Theme night, String notice) {
         this.context = context;
         this.widgetId = widgetId;
         this.view = view;
-        this.theme = theme;
+        this.theme = day;
+        this.day = day;
+        this.night = night;
         this.notice = notice;
         this.density = context.getResources().getDisplayMetrics().density;
     }
@@ -60,8 +76,11 @@ final class Renderer {
      * set (a refresh that couldn't reach Home Assistant).
      */
     static RemoteViews render(Context context, int widgetId, JSONObject widget, JSONObject view, String notice) {
-        Theme theme = Theme.of(context, widget == null ? null : widget.optJSONObject("theme"));
-        Renderer renderer = new Renderer(context, widgetId, view, theme, notice);
+        JSONObject saved = widget == null ? null : widget.optJSONObject("theme");
+        // A widget that follows the phone is drawn in both modes, and the launcher shows the one that matches.
+        Renderer renderer = Theme.followsPhone(saved)
+                ? new Renderer(context, widgetId, view, Theme.of(context, saved, false), Theme.of(context, saved, true), notice)
+                : new Renderer(context, widgetId, view, Theme.of(context, saved), null, notice);
         Bundle options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId);
         if (Build.VERSION.SDK_INT >= 31 && options != null) {
             ArrayList<SizeF> sizes = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
@@ -82,13 +101,19 @@ final class Renderer {
                 return new RemoteViews(byClass);
             }
         }
-        float width = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-        float height = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-        if (width <= 0 || height <= 0) {
-            width = 146;
-            height = 146;
+        // Before Android 12 the launcher reports a range: portrait is the narrowest width and the tallest
+        // height, landscape the widest and the shortest. One layout for each, when they differ in class.
+        float minWidth = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        float maxHeight = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        float maxWidth = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+        float minHeight = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+        if (minWidth <= 0 || maxHeight <= 0) {
+            minWidth = 146;
+            maxHeight = 146;
         }
-        return renderer.build(width, height);
+        RemoteViews portrait = renderer.build(minWidth, maxHeight);
+        if (maxWidth <= 0 || minHeight <= 0 || classOf(maxWidth, minHeight) == classOf(minWidth, maxHeight)) return portrait;
+        return new RemoteViews(renderer.build(maxWidth, minHeight), portrait);
     }
 
     private static int bucket(float dp) {
@@ -106,21 +131,64 @@ final class Renderer {
     /* ------------------------------ Building ------------------------------ */
 
     private RemoteViews build(float widthDp, float heightDp) {
-        Sizing.SizeClass size = classOf(widthDp, heightDp);
-        RemoteViews root = new RemoteViews(context.getPackageName(), R.layout.mhw_root);
-        root.setImageViewBitmap(R.id.mhw_bg, backgroundBitmap(widthDp, heightDp));
-        root.removeAllViews(R.id.mhw_content);
-        String layout = view.optString("layout", "tile");
-
+        buildW = widthDp;
+        buildH = heightDp;
+        RemoteViews root = new RemoteViews(context.getPackageName(), night == null ? R.layout.mhw_root_one : R.layout.mhw_root);
         JSONObject tap = view.optJSONObject("tap");
         if (tap != null) root.setOnClickPendingIntent(R.id.mhw_root, intent("tap", tap));
+        tree(root, day, R.id.mhw_content, R.id.mhw_bg, R.id.mhw_picture, R.id.mhw_scrim, widthDp, heightDp);
+        if (night != null) tree(root, night, R.id.mhw_content_n, R.id.mhw_bg_n, R.id.mhw_picture_n, R.id.mhw_scrim_n, widthDp, heightDp);
+        return root;
+    }
+
+    /** Fills one of the root's trees in `colours`. */
+    private void tree(RemoteViews root, Theme colours, int content, int bg, int picture, int scrim, float widthDp, float heightDp) {
+        theme = colours;
+        contentId = content;
+        bgId = bg;
+        pictureId = picture;
+        scrimId = scrim;
+        background(root);
+        root.removeAllViews(contentId);
+        fill(root, widthDp, heightDp);
+    }
+
+    /** The background: a flat shape in the theme's surface colour, with the widget's corners and opacity. */
+    private void background(RemoteViews root) {
+        int shape;
+        switch (theme.corners == null ? "" : theme.corners) {
+            case "sharp":
+                shape = R.drawable.mhw_bg_sharp;
+                break;
+            case "small":
+                shape = R.drawable.mhw_bg_small;
+                break;
+            case "medium":
+                shape = R.drawable.mhw_bg_medium;
+                break;
+            case "round":
+                shape = R.drawable.mhw_bg_round;
+                break;
+            default:
+                shape = R.drawable.mhw_bg_system;
+                break;
+        }
+        root.setImageViewResource(bgId, shape);
+        root.setInt(bgId, "setColorFilter", theme.surface);
+        root.setInt(bgId, "setImageAlpha", Math.round(255 * theme.opacity));
+    }
+
+    private void fill(RemoteViews root, float widthDp, float heightDp) {
+        Sizing.SizeClass size = classOf(widthDp, heightDp);
+        String layout = view.optString("layout", "tile");
 
         if ("text".equals(layout)) {
             richText(root, widthDp, heightDp, size);
         } else if ("picture".equals(layout) && size != Sizing.SizeClass.SMALL) {
             picture(root, widthDp, heightDp);
-        } else if (size == Sizing.SizeClass.SMALL) {
-            if (view.has("avatar") || people() != null) smallFaces(root);
+        } else if (size == Sizing.SizeClass.SMALL || size == Sizing.SizeClass.TALL) {
+            if (view.has("avatar") || people() != null) smallFaces(root, size == Sizing.SizeClass.TALL ? Math.min(56, widthDp - 20) : 36);
+            else if (size == Sizing.SizeClass.TALL) tall(root, "button".equals(layout), widthDp, heightDp);
             else small(root, "button".equals(layout), widthDp, heightDp);
         } else if ("media".equals(layout)) {
             media(root, size, widthDp, heightDp);
@@ -154,38 +222,10 @@ final class Renderer {
                     break;
             }
         }
-        return root;
     }
 
     private int toneColor() {
         return theme.tone(view.optString("tone", "neutral"));
-    }
-
-    /** The glow's colour: the view's own (the sky), or its tone's. */
-    private int glowColor() {
-        String glow = view.optString("glow", "");
-        if (!glow.isEmpty()) {
-            try {
-                return android.graphics.Color.parseColor(glow);
-            } catch (IllegalArgumentException ignored) {
-                // Fall back to the tone.
-            }
-        }
-        return toneColor();
-    }
-
-    /** Whether the state is one to glow about (on, heating, playing…) rather than resting. */
-    private boolean active() {
-        if (!ok()) return false;
-        if (view.has("glow")) return true;
-        switch (view.optString("tone", "neutral")) {
-            case "off":
-            case "unavailable":
-            case "neutral":
-                return false;
-            default:
-                return true;
-        }
     }
 
     private boolean ok() {
@@ -254,7 +294,7 @@ final class Renderer {
     }
 
     private RemoteViews head(boolean withSubtitle) {
-        return head(withSubtitle ? text("subtitle") : "", 38, true);
+        return head(withSubtitle ? text("subtitle") : "", (float) Sizing.HEADER, true);
     }
 
     /** The header beside the badge (or the face, `leadDp` square), with `line` under the name and the switch at its end when asked. */
@@ -263,6 +303,11 @@ final class Renderer {
         lead(head, leadDp);
         head.setTextViewText(R.id.mhw_title, text("title"));
         head.setTextColor(R.id.mhw_title, strong());
+        Sizing.SizeClass size = classOf(buildW, buildH);
+        if (size == Sizing.SizeClass.MEDIUM || size == Sizing.SizeClass.LARGE) {
+            int lines = Sizing.besideLines(buildW, buildH, text("title"), withToggle && view.has("toggle"));
+            if (lines > 1) head.setInt(R.id.mhw_title, "setMaxLines", lines);
+        }
         subtitle(head, line);
         if (withToggle) toggle(head);
         return head;
@@ -271,7 +316,7 @@ final class Renderer {
     /** A narrow card's header: the badge and the switch on top, the name under them on up to `lines` lines. */
     private RemoteViews stackedHead(int lines) {
         RemoteViews head = new RemoteViews(context.getPackageName(), R.layout.mhw_head_stacked);
-        lead(head, 38);
+        lead(head, (float) Sizing.HEADER);
         head.setTextViewText(R.id.mhw_title, text("title"));
         head.setTextColor(R.id.mhw_title, strong());
         head.setInt(R.id.mhw_title, "setMaxLines", lines);
@@ -302,7 +347,7 @@ final class Renderer {
         JSONObject toggle = view.optJSONObject("toggle");
         if (toggle == null) return;
         views.setViewVisibility(R.id.mhw_toggle, View.VISIBLE);
-        views.setImageViewBitmap(R.id.mhw_toggle, switchBitmap(toggle.optBoolean("on"), 44, 26));
+        views.setImageViewBitmap(R.id.mhw_toggle, switchBitmap(toggle.optBoolean("on"), 52, 32));
         JSONObject action = toggle.optJSONObject("action");
         if (action != null) views.setOnClickPendingIntent(R.id.mhw_toggle, intent("toggle", action));
     }
@@ -359,9 +404,14 @@ final class Renderer {
     }
 
     private void addProgress(RemoteViews into, int containerId, float widthDp) {
+        addProgress(into, containerId, widthDp, false);
+    }
+
+    /** The progress bar (`thin`: the 4 dp one under a row of the state and its buttons). */
+    private void addProgress(RemoteViews into, int containerId, float widthDp, boolean thin) {
         if (!view.has("progress")) return;
-        RemoteViews bar = new RemoteViews(context.getPackageName(), R.layout.mhw_bar);
-        bar.setImageViewBitmap(R.id.mhw_image, progressBitmap((float) view.optDouble("progress", 0), widthDp - 24, 6));
+        RemoteViews bar = new RemoteViews(context.getPackageName(), thin ? R.layout.mhw_bar_thin : R.layout.mhw_bar);
+        bar.setImageViewBitmap(R.id.mhw_image, progressBitmap((float) view.optDouble("progress", 0), widthDp - 24, thin ? 4 : 6));
         into.addView(containerId, bar);
     }
 
@@ -377,7 +427,7 @@ final class Renderer {
             RemoteViews button = new RemoteViews(context.getPackageName(), fixed ? R.layout.mhw_control_fixed : R.layout.mhw_control);
             boolean active = control.optBoolean("active");
             button.setInt(R.id.mhw_control_bg, "setColorFilter", active ? tone : theme.raised);
-            button.setImageViewBitmap(R.id.mhw_control_icon, Icons.bitmap(context, control.optString("icon"), px(20)));
+            button.setImageViewBitmap(R.id.mhw_control_icon, Icons.bitmap(context, control.optString("icon"), px(24)));
             button.setInt(R.id.mhw_control_icon, "setColorFilter", active ? theme.onAccent : theme.text);
             button.setContentDescription(R.id.mhw_control, control.optString("label"));
             JSONObject action = control.optJSONObject("action");
@@ -414,8 +464,40 @@ final class Renderer {
         small.setTextColor(R.id.mhw_title, ok() ? theme.muted : theme.faint);
         if (plan.lines > 1) small.setInt(R.id.mhw_title, "setMaxLines", 1);
         int pad = px((float) Sizing.padding(Sizing.SizeClass.SMALL));
-        root.setViewPadding(R.id.mhw_content, pad, pad, pad, pad);
-        root.addView(R.id.mhw_content, small);
+        root.setViewPadding(contentId, pad, pad, pad, pad);
+        root.addView(contentId, small);
+    }
+
+    /**
+     * One narrow column taller than wide (a tablet's cell): the icon on top; the state, the name on two
+     * lines and (with room) the switch at the foot. The whole cell is the tap target.
+     */
+    private void tall(RemoteViews root, boolean button, float widthDp, float heightDp) {
+        RemoteViews tall = new RemoteViews(context.getPackageName(), R.layout.mhw_tall);
+        badge(tall, button ? 48 : (float) Sizing.TALL_ICON, solid());
+        Sizing.Tile plan = plan(widthDp, heightDp);
+        long countdown = view.optLong("countdown", 0);
+        String value = bigText();
+        if (countdown > System.currentTimeMillis()) {
+            tall.setViewVisibility(R.id.mhw_value, View.GONE);
+            tall.setViewVisibility(R.id.mhw_countdown, View.VISIBLE);
+            countdown(tall, countdown);
+            tall.setTextColor(R.id.mhw_countdown, theme.text);
+        } else if (button || value.isEmpty()) {
+            tall.setViewVisibility(R.id.mhw_value, View.GONE);
+        } else {
+            tall.setTextViewText(R.id.mhw_value, value + (text("unit").isEmpty() ? "" : " " + text("unit")));
+            tall.setTextColor(R.id.mhw_value, strong());
+            tall.setTextViewTextSize(R.id.mhw_value, TypedValue.COMPLEX_UNIT_DIP, plan.value);
+            tall.setInt(R.id.mhw_value, "setMaxLines", plan.lines);
+        }
+        tall.setTextViewText(R.id.mhw_title, text("title"));
+        tall.setTextColor(R.id.mhw_title, strong());
+        if (plan.toggle) toggle(tall);
+        int pad = px((float) Sizing.padding(Sizing.SizeClass.TALL));
+        root.setViewPadding(contentId, pad, pad, pad, pad);
+        root.setContentDescription(R.id.mhw_root, text("title") + (value.isEmpty() ? "" : ": " + value));
+        root.addView(contentId, tall);
     }
 
     /** One line: the value under the name, the buttons that fit and the switch at the end. */
@@ -449,11 +531,11 @@ final class Renderer {
             head.setViewVisibility(R.id.mhw_subtitle, View.GONE);
         }
         if (!"list".equals(layout)) addControls(head, R.id.mhw_head_controls, plan(widthDp, heightDp).controls, true);
-        root.setViewPadding(R.id.mhw_content, px(12), px(8), px(10), px(8));
-        root.addView(R.id.mhw_content, spacer());
-        root.addView(R.id.mhw_content, head);
-        if (countdown > System.currentTimeMillis()) root.addView(R.id.mhw_content, valueRow(16));
-        root.addView(R.id.mhw_content, spacer());
+        root.setViewPadding(contentId, px(12), px(8), px(10), px(8));
+        root.addView(contentId, spacer());
+        root.addView(contentId, head);
+        if (countdown > System.currentTimeMillis()) root.addView(contentId, valueRow(16));
+        root.addView(contentId, spacer());
     }
 
     /** One row on a phone held upright: the name on top, the state as large as fits below it, with its buttons and switch. */
@@ -464,20 +546,20 @@ final class Renderer {
             RemoteViews head = head(ok() ? text("subtitle") : text("message"), 40, false);
             head.setInt(R.id.mhw_title, "setMaxLines", 2);
             head.setTextViewTextSize(R.id.mhw_title, TypedValue.COMPLEX_UNIT_SP, 15);
-            root.addView(R.id.mhw_content, spacer());
-            root.addView(R.id.mhw_content, head);
-            root.addView(R.id.mhw_content, spacer());
+            root.addView(contentId, spacer());
+            root.addView(contentId, head);
+            root.addView(contentId, spacer());
             return;
         }
         if ("answer".equals(layout)) {
-            root.addView(R.id.mhw_content, head("", 30, false));
+            root.addView(contentId, head("", 30, false));
             String value = text("value");
             if (value.isEmpty()) value = text("message");
             if (value.isEmpty()) value = "Tap to ask";
             RemoteViews answer = line(value, theme.text, R.layout.mhw_answer);
             answer.setInt(R.id.mhw_text, "setMaxLines", 2);
             answer.setTextViewTextSize(R.id.mhw_text, TypedValue.COMPLEX_UNIT_SP, 12);
-            root.addView(R.id.mhw_content, answer);
+            root.addView(contentId, answer);
             return;
         }
         boolean list = "list".equals(layout);
@@ -486,7 +568,7 @@ final class Renderer {
         String line = list ? (!detail.isEmpty() ? detail : subtitle) : (!subtitle.isEmpty() ? subtitle : detail);
         Sizing.Tile plan = plan(widthDp, heightDp);
         int shown = list ? 0 : plan.controls;
-        float room = (float) (innerW - (view.has("toggle") ? 50 : 0) - shown * (Sizing.BUTTON + Sizing.GAP));
+        float room = (float) (innerW - (view.has("toggle") ? Sizing.TOGGLE + Sizing.GAP : 0) - shown * (Sizing.BUTTON + Sizing.GAP));
         RemoteViews value;
         String big = list ? (!text("value").isEmpty() ? text("value") : text("message")) : bigText();
         RemoteViews extra = null;
@@ -513,15 +595,16 @@ final class Renderer {
             extra = new RemoteViews(context.getPackageName(), R.layout.mhw_chart);
             extra.setImageViewBitmap(R.id.mhw_image, chartBitmap(series, chartW, 34));
         }
-        int size = Sizing.valueSize(big, list ? "" : text("unit"), room, innerH - 34 - 4, list ? 22 : 30);
+        int size = Sizing.valueSize(big, list ? "" : text("unit"), room, innerH - 34 - 4, list ? 20 : 28);
         value = valueRow(size, 1, big);
         if (list) value.setViewVisibility(R.id.mhw_unit, View.GONE);
         if (extra != null) value.addView(R.id.mhw_value_end, extra);
         addControls(value, R.id.mhw_value_end, shown, true);
         toggle(value);
-        root.addView(R.id.mhw_content, head(line, 34, false));
-        root.addView(R.id.mhw_content, spacer());
-        root.addView(R.id.mhw_content, value);
+        root.addView(contentId, head(line, 34, false));
+        root.addView(contentId, spacer());
+        root.addView(contentId, value);
+        if (!list && plan.bar) addProgress(root, contentId, widthDp, true);
     }
 
     /** Two rows or more: the header (stacked when narrow), the big text fitted to the room, the detail, the bar and the buttons that fit. */
@@ -532,28 +615,40 @@ final class Renderer {
             return;
         }
         Sizing.Tile plan = plan(widthDp, heightDp);
-        Sizing.Header header = Sizing.header(widthDp, heightDp, text("title"), !text("subtitle").isEmpty());
-        root.addView(R.id.mhw_content, header.stacked ? stackedHead(header.lines) : head(true));
+        Sizing.Header header = Sizing.header(widthDp, heightDp, text("title"), !text("subtitle").isEmpty(), view.has("toggle"));
+        RemoteViews top = header.stacked ? stackedHead(plan.head) : head(true);
+        top.setInt(R.id.mhw_title, "setMaxLines", plan.head);
+        root.addView(contentId, top);
         String big = bigText();
-        root.addView(R.id.mhw_content, spacer());
-        if (!big.isEmpty() || view.optLong("countdown", 0) > 0) root.addView(R.id.mhw_content, valueRow(plan.value, plan.lines, big));
+        root.addView(contentId, spacer());
+        if (plan.inline) {
+            // Too low for buttons under the state: the state with the buttons at its end, the thin bar under them.
+            String detail = detailText();
+            if (!detail.isEmpty() && !detail.equals(big)) addDetail(root, contentId);
+            RemoteViews row = valueRow(plan.value, plan.lines, big);
+            addControls(row, R.id.mhw_value_end, plan.controls, true);
+            root.addView(contentId, row);
+            addProgress(root, contentId, widthDp, true);
+            return;
+        }
+        if (!big.isEmpty() || view.optLong("countdown", 0) > 0) root.addView(contentId, valueRow(plan.value, plan.lines, big));
         String detail = detailText();
-        if (!detail.isEmpty() && !detail.equals(big)) addDetail(root, R.id.mhw_content);
-        addProgress(root, R.id.mhw_content, widthDp);
+        if (!detail.isEmpty() && !detail.equals(big)) addDetail(root, contentId);
+        addProgress(root, contentId, widthDp);
         if (plan.controls > 0) {
-            root.addView(R.id.mhw_content, spacer());
-            addControls(root, R.id.mhw_content, plan.controls, false);
+            root.addView(contentId, spacer());
+            addControls(root, contentId, plan.controls, false);
         }
     }
 
     /** Header, the dial with the value (and the detail) in its middle, then the buttons that fit. */
     private void gaugeCard(RemoteViews root, JSONObject gauge, float widthDp, float heightDp) {
-        root.addView(R.id.mhw_content, head(true));
+        root.addView(contentId, head(true));
         RemoteViews dial = new RemoteViews(context.getPackageName(), R.layout.mhw_gauge);
         int shown = plan(widthDp, heightDp).controls;
         float innerW = widthDp - 24;
         float innerH = heightDp - 24;
-        float side = (float) Math.max(60, Math.min(innerW, innerH - 38 - 6 - (shown > 0 ? Sizing.BUTTON + Sizing.GAP + 4 : 0)));
+        float side = (float) Math.max(60, Math.min(innerW, innerH - Sizing.header(widthDp, heightDp, text("title"), !text("subtitle").isEmpty()).height - 6 - (shown > 0 ? Sizing.BUTTON + Sizing.GAP + 4 : 0)));
         dial.setImageViewBitmap(R.id.mhw_image, dialBitmap(gauge, side));
         String value = text("value") + (text("unit").isEmpty() ? "" : " " + text("unit"));
         dial.setTextViewText(R.id.mhw_value, value);
@@ -566,8 +661,8 @@ final class Renderer {
         } else {
             dial.setViewVisibility(R.id.mhw_text, View.GONE);
         }
-        root.addView(R.id.mhw_content, dial);
-        addControls(root, R.id.mhw_content, shown, false);
+        root.addView(contentId, dial);
+        addControls(root, contentId, shown, false);
     }
 
     /** A Button of two rows: one big tile to press, the name under it. */
@@ -585,14 +680,14 @@ final class Renderer {
             face.setTextViewText(R.id.mhw_subtitle, line);
             face.setTextColor(R.id.mhw_subtitle, notice != null ? theme.warning : theme.muted);
         }
-        root.addView(R.id.mhw_content, face);
+        root.addView(contentId, face);
     }
 
     /** The header, the rows that fit (a "+n more" line for the rest) and the buttons. */
     private void list(RemoteViews root, float widthDp, float heightDp) {
         float innerW = widthDp - 24;
         String reading = text("value") + (text("unit").isEmpty() ? "" : " " + text("unit"));
-        root.addView(R.id.mhw_content, head(!text("value").isEmpty() ? reading : text("subtitle"), 38, innerW >= 150));
+        root.addView(contentId, head(!text("value").isEmpty() ? reading : text("subtitle"), (float) Sizing.HEADER, innerW >= 150));
         JSONArray rows = view.optJSONArray("rows");
         Sizing.Tile plan = plan(widthDp, heightDp);
         RemoteViews column = new RemoteViews(context.getPackageName(), R.layout.mhw_column_container);
@@ -613,8 +708,8 @@ final class Renderer {
             empty.setTextColor(R.id.mhw_text, notice != null ? theme.warning : theme.muted);
             column.addView(R.id.mhw_container, empty);
         }
-        root.addView(R.id.mhw_content, column);
-        addControls(root, R.id.mhw_content, plan.controls, false);
+        root.addView(contentId, column);
+        addControls(root, contentId, plan.controls, false);
     }
 
     /** A list row; `icon` off in narrow cards, where the names need the room. */
@@ -642,7 +737,7 @@ final class Renderer {
         if (row.has("on")) {
             views.setViewVisibility(R.id.mhw_row_switch, View.VISIBLE);
             boolean on = row.optBoolean("on");
-            views.setImageViewBitmap(R.id.mhw_row_switch, switchBitmap(on, 34, 20, on ? tone : theme.raised));
+            views.setImageViewBitmap(R.id.mhw_row_switch, switchBitmap(on, 44, 28, on ? tone : theme.raised));
         } else if (!row.optString("value", "").isEmpty()) {
             views.setViewVisibility(R.id.mhw_row_value, View.VISIBLE);
             views.setTextViewText(R.id.mhw_row_value, row.optString("value"));
@@ -665,19 +760,19 @@ final class Renderer {
     }
 
     /** One cell: the face says who, so the place gets the line the name would take. */
-    private void smallFaces(RemoteViews root) {
+    private void smallFaces(RemoteViews root, float faceDp) {
         RemoteViews small = new RemoteViews(context.getPackageName(), R.layout.mhw_small);
         small.setViewVisibility(R.id.mhw_badge, View.GONE);
         small.setViewVisibility(R.id.mhw_face, View.VISIBLE);
-        small.setImageViewBitmap(R.id.mhw_face, view.has("avatar") ? avatarBitmap(36) : pileBitmap(people(), 0, 26, 3));
+        small.setImageViewBitmap(R.id.mhw_face, view.has("avatar") ? avatarBitmap(faceDp) : pileBitmap(people(), 0, 26, 3));
         String reading = text("value") + (text("unit").isEmpty() ? "" : " " + text("unit"));
         small.setTextViewText(R.id.mhw_value, reading);
         small.setTextColor(R.id.mhw_value, theme.text);
         small.setTextViewTextSize(R.id.mhw_value, TypedValue.COMPLEX_UNIT_SP, PersonLayout.smallText(reading));
         small.setViewVisibility(R.id.mhw_title, View.GONE);
         root.setContentDescription(R.id.mhw_root, text("title") + ": " + reading);
-        root.setViewPadding(R.id.mhw_content, px(4), px(4), px(4), px(4));
-        root.addView(R.id.mhw_content, small);
+        root.setViewPadding(contentId, px(4), px(4), px(4), px(4));
+        root.addView(contentId, small);
     }
 
     /** One person: their face first, as large as the size allows, then the name, the place and since when. */
@@ -687,15 +782,15 @@ final class Renderer {
         String detail = detailText();
         PersonLayout layout = PersonLayout.of(widthDp, heightDp, value, unit);
         if (layout.kind == PersonLayout.Kind.HEADER) {
-            root.addView(R.id.mhw_content, head(text("subtitle"), layout.face, true));
-            root.addView(R.id.mhw_content, spacer());
+            root.addView(contentId, head(text("subtitle"), layout.face, true));
+            root.addView(contentId, spacer());
             RemoteViews reading = valueRow(layout.value);
             reading.setTextViewTextSize(R.id.mhw_value, TypedValue.COMPLEX_UNIT_DIP, layout.value);
-            root.addView(R.id.mhw_content, reading);
+            root.addView(contentId, reading);
             if (!detail.isEmpty()) {
                 RemoteViews line = line(detail, notice != null ? theme.warning : theme.muted, R.layout.mhw_text);
                 line.setInt(R.id.mhw_text, "setMaxLines", 2);
-                root.addView(R.id.mhw_content, line);
+                root.addView(contentId, line);
             }
             return;
         }
@@ -717,7 +812,7 @@ final class Renderer {
             person.setTextViewText(R.id.mhw_text, detail);
             person.setTextColor(R.id.mhw_text, notice != null ? theme.warning : theme.muted);
         }
-        root.addView(R.id.mhw_content, person);
+        root.addView(contentId, person);
     }
 
     /** Several people: a line each, in two columns when that shows everyone; the header goes when the lines need its room. */
@@ -730,7 +825,7 @@ final class Renderer {
                 head.setTextViewText(R.id.mhw_subtitle, notice);
                 head.setTextColor(R.id.mhw_subtitle, theme.warning);
             }
-            root.addView(R.id.mhw_content, head);
+            root.addView(contentId, head);
         }
         RemoteViews column = new RemoteViews(context.getPackageName(), R.layout.mhw_people);
         int cells = grid.columns * grid.lines;
@@ -747,7 +842,7 @@ final class Renderer {
             }
             column.addView(R.id.mhw_container, line);
         }
-        root.addView(R.id.mhw_content, column);
+        root.addView(contentId, column);
     }
 
     private void personRow(RemoteViews views, JSONObject row, boolean brief) {
@@ -776,10 +871,10 @@ final class Renderer {
         JSONArray days = view.optJSONArray("days");
         boolean hasDays = days != null && days.length() > 0;
         String detail = detailText();
-        root.addView(R.id.mhw_content, head(true));
-        root.addView(R.id.mhw_content, valueRow(Sizing.valueSize(text("value"), text("unit"), innerW, innerH - 38 - 6 - (detail.isEmpty() ? 0 : 20) - (hasDays ? 92 : 0), size == Sizing.SizeClass.LARGE ? 48 : 40)));
-        addDetail(root, R.id.mhw_content);
-        root.addView(R.id.mhw_content, spacer());
+        root.addView(contentId, head(true));
+        root.addView(contentId, valueRow(Sizing.valueSize(text("value"), text("unit"), innerW, innerH - 38 - 6 - (detail.isEmpty() ? 0 : 20) - (hasDays ? 92 : 0), size == Sizing.SizeClass.LARGE ? 48 : 40)));
+        addDetail(root, contentId);
+        root.addView(contentId, spacer());
         if (!hasDays) return;
         int fit = size == Sizing.SizeClass.LARGE ? Math.min(6, (int) Math.floor((innerW + 4) / 44)) : Math.max(2, Math.min(4, (int) Math.floor((innerW + 4) / 34)));
         int count = Math.min(days.length(), fit);
@@ -800,26 +895,26 @@ final class Renderer {
             cell.setTextColor(R.id.mhw_day_low, theme.muted);
             row.addView(R.id.mhw_container, cell);
         }
-        root.addView(R.id.mhw_content, row);
+        root.addView(contentId, row);
     }
 
     private void chart(RemoteViews root, Sizing.SizeClass size, float widthDp, float heightDp) {
-        root.addView(R.id.mhw_content, head(false));
-        root.addView(R.id.mhw_content, valueRow(Sizing.valueSize(text("value"), text("unit"), widthDp - 24, 44, size == Sizing.SizeClass.LARGE ? 44 : 36)));
-        addDetail(root, R.id.mhw_content);
+        root.addView(contentId, head(false));
+        root.addView(contentId, valueRow(Sizing.valueSize(text("value"), text("unit"), widthDp - 24, 44, size == Sizing.SizeClass.LARGE ? 44 : 36)));
+        addDetail(root, contentId);
         JSONObject series = view.optJSONObject("series");
         if (series == null) return;
         RemoteViews chart = new RemoteViews(context.getPackageName(), R.layout.mhw_chart);
         float chartHeight = Math.max(28, heightDp - 24 - 36 - 40 - 18 - 6);
         chart.setImageViewBitmap(R.id.mhw_image, chartBitmap(series, widthDp - 24, chartHeight));
-        root.addView(R.id.mhw_content, chart);
+        root.addView(contentId, chart);
     }
 
     /** The Template widget: a header only when named, then the styled text at its size (or as large as fits). */
     private void richText(RemoteViews root, float widthDp, float heightDp, Sizing.SizeClass size) {
         float room = heightDp - 24;
         if (!text("title").isEmpty() && size != Sizing.SizeClass.SMALL && size != Sizing.SizeClass.WIDE) {
-            root.addView(R.id.mhw_content, head("", size == Sizing.SizeClass.SHORT ? 30 : 38, false));
+            root.addView(contentId, head("", size == Sizing.SizeClass.SHORT ? 30 : 38, false));
             room -= 40;
         }
         JSONObject rich = view.optJSONObject("text");
@@ -829,7 +924,7 @@ final class Renderer {
             views.setTextViewText(R.id.mhw_text, message);
             views.setTextColor(R.id.mhw_text, theme.muted);
             views.setTextViewTextSize(R.id.mhw_text, TypedValue.COMPLEX_UNIT_DIP, 13);
-            root.addView(R.id.mhw_content, views);
+            root.addView(contentId, views);
             return;
         }
         JSONArray blocks = rich.optJSONArray("blocks");
@@ -846,33 +941,41 @@ final class Renderer {
         views.setTextViewTextSize(R.id.mhw_text, TypedValue.COMPLEX_UNIT_DIP, sizeDp);
         views.setTextColor(R.id.mhw_text, RichText.color(theme, rich.optString("color", "")));
         views.setInt(R.id.mhw_text, "setGravity", horizontal | vertical);
-        root.addView(R.id.mhw_content, views);
-        if (notice != null) root.addView(R.id.mhw_content, line(notice, theme.warning, R.layout.mhw_text));
+        root.addView(contentId, views);
+        if (notice != null) root.addView(contentId, line(notice, theme.warning, R.layout.mhw_text));
     }
 
     /** The question, the answer in the lines that fit, and when it was asked. */
     private void answer(RemoteViews root, float heightDp) {
-        root.addView(R.id.mhw_content, head(false));
+        root.addView(contentId, head(false));
         String value = text("value");
         if (value.isEmpty()) value = text("message");
         String detail = notice != null ? notice : text("detail");
         RemoteViews text = line(value, theme.text, R.layout.mhw_answer);
         text.setInt(R.id.mhw_text, "setMaxLines", Math.max(2, (int) Math.floor((heightDp - 24 - 38 - 6 - (detail.isEmpty() ? 0 : 18)) / 19)));
-        root.addView(R.id.mhw_content, text);
-        if (!detail.isEmpty()) root.addView(R.id.mhw_content, line(detail, notice != null ? theme.warning : theme.muted, R.layout.mhw_text));
+        root.addView(contentId, text);
+        if (!detail.isEmpty()) root.addView(contentId, line(detail, notice != null ? theme.warning : theme.muted, R.layout.mhw_text));
     }
 
     private void picture(RemoteViews root, float widthDp, float heightDp) {
         Bitmap image = Pictures.load(context, widgetId, "main", px(Math.max(widthDp, heightDp)));
-        root.setViewVisibility(R.id.mhw_picture, View.VISIBLE);
-        if (image != null) root.setImageViewBitmap(R.id.mhw_picture, rounded(image, widthDp, heightDp));
+        root.setViewVisibility(pictureId, View.VISIBLE);
+        if (image != null) {
+            String key = "picture:" + widthDp + "x" + heightDp;
+            Bitmap made = shared.get(key);
+            if (made == null) {
+                made = rounded(image, widthDp, heightDp);
+                shared.put(key, made);
+            }
+            root.setImageViewBitmap(pictureId, made);
+        }
         String title = text("title");
         if (!title.isEmpty() || notice != null) {
-            root.setViewVisibility(R.id.mhw_scrim, View.VISIBLE);
+            root.setViewVisibility(scrimId, View.VISIBLE);
             RemoteViews overlay = new RemoteViews(context.getPackageName(), R.layout.mhw_overlay);
             overlay.setTextViewText(R.id.mhw_title, title);
             overlay.setTextViewText(R.id.mhw_text, notice != null ? notice : text("detail"));
-            root.addView(R.id.mhw_content, overlay);
+            root.addView(contentId, overlay);
         }
     }
 
@@ -882,8 +985,8 @@ final class Renderer {
         float innerH = heightDp - 24;
         Bitmap art = view.has("picture") ? Pictures.load(context, widgetId, "main", px(heightDp)) : null;
         if (art != null) {
-            root.setViewVisibility(R.id.mhw_picture, View.VISIBLE);
-            root.setImageViewBitmap(R.id.mhw_picture, backdrop(art, widthDp, heightDp));
+            root.setViewVisibility(pictureId, View.VISIBLE);
+            root.setImageViewBitmap(pictureId, backdrop(art, widthDp, heightDp));
         }
         int text = art != null ? 0xFFFFFFFF : theme.text;
         int muted = art != null ? 0xCCFFFFFF : theme.muted;
@@ -932,50 +1035,13 @@ final class Renderer {
             media.addView(R.id.mhw_media_text, spacer());
             addControls(media, R.id.mhw_media_text, shown, false);
         }
-        root.addView(R.id.mhw_content, media);
+        root.addView(contentId, media);
     }
 
     /* ------------------------------ Drawing ------------------------------ */
 
     private float radiusPx(float scale) {
-        return radiusDp(theme.corners) * density * scale;
-    }
-
-    /**
-     * The widget's background: its surface at the chosen opacity, a soft glow in the state's colour
-     * from the top corner (strong while on, heating, playing; faint at rest), a light sheen along the
-     * top and a fine outline. Drawn at screen resolution (so the corners stay smooth), up to 900 px.
-     */
-    private Bitmap backgroundBitmap(float widthDp, float heightDp) {
-        float scale = Math.min(1f, 900f / (Math.max(widthDp, heightDp) * density));
-        int w = Math.max(8, Math.round(widthDp * density * scale));
-        int h = Math.max(8, Math.round(heightDp * density * scale));
-        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        RectF bounds = new RectF(0, 0, w, h);
-        float radius = radiusPx(scale);
-        Path shape = new Path();
-        shape.addRoundRect(bounds, radius, radius, Path.Direction.CW);
-        canvas.clipPath(shape);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(Theme.alpha(theme.surface, theme.opacity));
-        canvas.drawRect(bounds, paint);
-        int glow = glowColor();
-        float strength = (active() ? (theme.dark ? 0.28f : 0.20f) : (theme.dark ? 0.09f : 0.06f)) * Math.max(0.35f, theme.opacity);
-        paint.setShader(new android.graphics.RadialGradient(w * 0.12f, h * 0.05f, Math.max(w, h) * 0.95f,
-                new int[] {Theme.alpha(glow, strength), Theme.alpha(glow, strength * 0.35f), Theme.alpha(glow, 0)},
-                new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
-        canvas.drawRect(bounds, paint);
-        paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.45f,
-                Theme.alpha(0xFFFFFFFF, (theme.dark ? 0.05f : 0.35f) * theme.opacity), 0x00FFFFFF, Shader.TileMode.CLAMP));
-        canvas.drawRect(bounds, paint);
-        paint.setShader(null);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1, density * scale));
-        paint.setColor(theme.dark ? Theme.alpha(0xFFFFFFFF, 0.08f) : Theme.alpha(0xFF000000, 0.07f));
-        float inset = paint.getStrokeWidth() / 2;
-        canvas.drawRoundRect(new RectF(inset, inset, w - inset, h - inset), radius, radius, paint);
-        return bitmap;
+        return radiusDp() * density * scale;
     }
 
     /** A rounded tile behind an icon: the tone, faint (or solid for buttons), with a slight top light. */
@@ -984,7 +1050,10 @@ final class Renderer {
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float radius = size * ("round".equals(theme.corners) ? 0.5f : "sharp".equals(theme.corners) ? 0.12f : 0.32f);
+        float radius = "round".equals(theme.corners) ? size * 0.5f
+                : "sharp".equals(theme.corners) ? size * 0.12f
+                : Theme.isFixedCorners(theme.corners) ? size * 0.32f
+                : Math.min(size * 0.5f, Theme.systemInnerRadiusDp(context) * density);
         RectF bounds = new RectF(0, 0, size, size);
         int top = solid ? tone : Theme.alpha(tone, theme.dark ? 0.26f : 0.18f);
         int bottom = solid ? tone : Theme.alpha(tone, theme.dark ? 0.14f : 0.10f);
@@ -1260,21 +1329,24 @@ final class Renderer {
         shift.setTranslate(-(sw - cw) / 2f, -(sh - ch) / 2f);
         shader.setLocalMatrix(shift);
         paint.setShader(shader);
-        float radius = radiusDp(theme.corners) * (cw / Math.max(1f, widthDp));
+        float radius = radiusDp() * (cw / Math.max(1f, widthDp));
         canvas.drawRoundRect(new RectF(0, 0, cw, ch), radius, radius, paint);
         return out;
     }
 
-    private static float radiusDp(String corners) {
-        switch (corners == null ? "" : corners) {
+    /** The widget's corner radius in dp: the launcher's own ("system", the default) or a fixed one. */
+    private float radiusDp() {
+        switch (theme.corners == null ? "" : theme.corners) {
             case "sharp":
                 return 0;
             case "small":
                 return 8;
+            case "medium":
+                return 20;
             case "round":
                 return 32;
             default:
-                return 20;
+                return Theme.systemRadiusDp(context);
         }
     }
 

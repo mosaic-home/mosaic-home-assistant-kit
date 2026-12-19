@@ -1,26 +1,41 @@
-// Compiles and runs the dependency-free Java checks for the token scope (needs a JDK on the path).
+// Compiles and runs the dependency-free Java checks (needs a JDK on the path): the token scope, and the
+// widget sizing rules against the cases the TypeScript tests share.
 // Not part of `npm run check`, which must pass without a JDK; CI and maintainers run `npm run test:java`.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const root = join(import.meta.dirname, '..', 'packages', 'capacitor-home-assistant', 'android', 'src');
-const pkg = join('dev', 'mosaichome', 'ha');
-const sources = [
-  join(root, 'main', 'java', pkg, 'TokenScope.java'),
-  join(root, 'main', 'java', pkg, 'ScopedGet.java'),
-  join(root, 'test', 'java', pkg, 'TokenScopeCheck.java'),
+const packages = join(import.meta.dirname, '..', 'packages');
+const ha = join(packages, 'capacitor-home-assistant', 'android', 'src');
+const haPkg = join('dev', 'mosaichome', 'ha');
+const widgets = join(packages, 'capacitor-ha-widgets', 'android', 'src');
+const widgetsPkg = join('dev', 'mosaichome', 'hawidgets');
+
+const checks: { sources: string[]; main: string; args: string[] }[] = [
+  {
+    sources: [join(ha, 'main', 'java', haPkg, 'TokenScope.java'), join(ha, 'main', 'java', haPkg, 'ScopedGet.java'), join(ha, 'test', 'java', haPkg, 'TokenScopeCheck.java')],
+    main: 'dev.mosaichome.ha.TokenScopeCheck',
+    args: [],
+  },
+  {
+    sources: [join(widgets, 'main', 'java', widgetsPkg, 'Sizing.java'), join(widgets, 'test', 'java', widgetsPkg, 'SizingCheck.java')],
+    main: 'dev.mosaichome.hawidgets.SizingCheck',
+    args: [join(packages, 'ha-widgets', 'test', 'sizing-cases.txt')],
+  },
 ];
 
-const out = mkdtempSync(join(tmpdir(), 'mosaic-java-check-'));
-try {
-  const compile = spawnSync('javac', ['-Xlint:all', '-Werror', '-d', out, ...sources], { stdio: 'inherit' });
-  if (compile.status !== 0) process.exitCode = compile.status ?? 1;
-  else {
-    const run = spawnSync('java', ['-cp', out, 'dev.mosaichome.ha.TokenScopeCheck'], { stdio: 'inherit' });
-    process.exitCode = run.status ?? 1;
+for (const check of checks) {
+  const out = mkdtempSync(join(tmpdir(), 'mosaic-java-check-'));
+  try {
+    const compile = spawnSync('javac', ['-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', out, ...check.sources], { stdio: 'inherit' });
+    if (compile.status !== 0) {
+      process.exitCode = compile.status ?? 1;
+      continue;
+    }
+    const run = spawnSync('java', ['-Dfile.encoding=UTF-8', '-cp', out, check.main, ...check.args], { stdio: 'inherit' });
+    if (run.status !== 0) process.exitCode = run.status ?? 1;
+  } finally {
+    rmSync(out, { recursive: true, force: true });
   }
-} finally {
-  rmSync(out, { recursive: true, force: true });
 }

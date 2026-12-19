@@ -5,4 +5,4 @@ export { canToggle, domainOf, iconOf, isOn, isUnavailable, nameOf, primaryAction
 export { agoText, durationText, numberText, parseTime, percentText, temperatureText, timeText, toNumber } from './format.ts';
 export { seriesOf, textColor } from './widgets/values.ts';
 export { inline, plainText, textBlocks } from './markdown.ts';
-export { buttonsFit, cellDp, headerPlan, listPlan, sizeClassOf, tilePlan, valueSize, type HeaderPlan, type SizeClass, type TileParts, type TilePlan } from './sizing.ts';
+export { besideLines, buttonsFit, cellDp, gridDp, headerPlan, launcherGrid, listPlan, sizeClassOf, tilePlan, valueSize, VALUE_STEPS, type GridAxis, type HeaderPlan, type LauncherGrid, type SizeClass, type TileParts, type TilePlan } from './sizing.ts';

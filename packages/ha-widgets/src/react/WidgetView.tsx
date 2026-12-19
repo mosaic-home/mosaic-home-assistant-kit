@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { durationText } from '../format.ts';
-import { BUTTON, GAP, cellDp, headerPlan, listPlan, paddingOf, sizeClassOf, tilePlan, valueSize, type SizeClass } from '../sizing.ts';
+import { BUTTON, GAP, HEADER, TALL, TOGGLE, besideLines, cellDp, headerPlan, listPlan, paddingOf, sizeClassOf, tilePlan, valueSize, type SizeClass } from '../sizing.ts';
 import type { CellSize } from '../types.ts';
 import type { Action, Control, Gauge, Picture, RichText, Row, Run, Series, TextBlock, View } from '../view.ts';
 import { Face, FacePile, PeopleList, PersonCard } from './Person.tsx';
@@ -296,10 +296,11 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
     </span>
   );
   /** The header beside the badge, with the switch at its end when asked. */
-  const header = (line: string | undefined, withToggle: boolean, px = 38) => (
+  const cardLines = (_line: string | undefined, withToggle: boolean) => besideLines(W, H, view.title, withToggle && Boolean(view.toggle));
+  const header = (line: string | undefined, withToggle: boolean, px = HEADER) => (
     <div className="mhw-head">
       {lead(px)}
-      {titles(line)}
+      {titles(line, undefined, cardLines(line, withToggle))}
       {withToggle ? toggle : null}
     </div>
   );
@@ -319,7 +320,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
               onAction?.(control.action);
             }}
           >
-            <Svg path={icon(control.icon)} size={20} />
+            <Svg path={icon(control.icon)} size={24} />
           </button>
         ))}
       </div>
@@ -334,12 +335,13 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
         {view.unit ? <span className="mhw-unit">{view.unit}</span> : null}
       </div>
     ) : null;
-  const progress =
+  const bar = (thin: boolean) =>
     view.progress !== undefined ? (
-      <div className="mhw-progress" aria-hidden="true">
+      <div className={`mhw-progress${thin ? ' is-thin' : ''}`} aria-hidden="true">
         <span style={{ width: `${Math.round(Math.min(1, Math.max(0, view.progress)) * 100)}%` }} />
       </div>
     ) : null;
+  const progress = bar(false);
   // Unavailable or missing without a value: the reason is the big text (faint).
   const bigText = value ?? (view.status !== 'ok' && (view.layout === 'tile' || view.layout === 'control' || view.layout === 'value') ? message : undefined);
   const plan = tilePlan(W, H, {
@@ -361,12 +363,12 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
         {view.text ? <RichTextView text={view.text} onLink={onAction ? (url: string) => void window.open(url, '_blank', 'noopener') : undefined} /> : <div className="mhw-message">{view.message}</div>}
       </>
     );
-  } else if (cls === 'small' && (view.avatar || people)) {
+  } else if ((cls === 'small' || (cls === 'tall' && view.layout !== 'picture')) && (view.avatar || people)) {
     // One cell: the face says who, so the place gets the line the name would take.
     body = (
       <>
         {view.avatar ? (
-          <Face initials={view.avatar.initials} picture={view.avatar.picture} load={picture} size={36} badge={view.avatar.badge ? icon(view.avatar.badge) : undefined} />
+          <Face initials={view.avatar.initials} picture={view.avatar.picture} load={picture} size={cls === 'tall' ? Math.min(56, W - 20) : 36} badge={view.avatar.badge ? icon(view.avatar.badge) : undefined} />
         ) : (
           <FacePile rows={people!} load={picture} face={26} max={Math.max(1, Math.floor((innerW - 26) / 19) + 1)} />
         )}
@@ -395,6 +397,23 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
           big(plan.value)
         )}
         {view.title ? <span className={`mhw-title${plan.lines > 1 ? '' : ' mhw-title-2'}`}>{view.title}</span> : null}
+      </>
+    );
+  } else if (cls === 'tall' && view.layout !== 'picture') {
+    // One narrow column taller than wide: the icon on top; the state, the name on two lines and the switch at the foot.
+    body = (
+      <>
+        {badge(view.layout === 'button' ? 48 : TALL.icon)}
+        <div className="mhw-spacer" />
+        {view.layout === 'button' || !value ? null : (
+          <div className="mhw-value">
+            <span className={`mhw-number${plan.lines > 1 ? ' mhw-number-2' : ''}`} style={{ fontSize: `${plan.value}px` }}>
+              {reading}
+            </span>
+          </div>
+        )}
+        {view.title ? <span className="mhw-title mhw-title-2">{view.title}</span> : null}
+        {plan.toggle ? toggle : null}
       </>
     );
   } else if (cls === 'wide' && view.layout !== 'media' && view.layout !== 'picture') {
@@ -508,7 +527,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
     );
   } else if (view.gauge && !view.countdown && view.status === 'ok') {
     const shown = view.controls.slice(0, plan.controls);
-    const side = Math.max(60, Math.min(innerW, innerH - 38 - 6 - (shown.length ? BUTTON + GAP + 4 : 0)));
+    const side = Math.max(60, Math.min(innerW, innerH - headerPlan(W, H, view.title, Boolean(view.subtitle)).height - 6 - (shown.length ? BUTTON + GAP + 4 : 0)));
     body = (
       <>
         {header(view.subtitle, false)}
@@ -526,21 +545,43 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
       </>
     );
   } else {
-    const head = headerPlan(W, H, view.title, Boolean(view.subtitle));
+    const head = headerPlan(W, H, view.title, Boolean(view.subtitle), Boolean(view.toggle));
     body = (
       <>
         {head.stacked ? (
           <div className="mhw-head mhw-head-stacked">
             <div className="mhw-head-top">
-              {lead(38)}
+              {lead(HEADER)}
               {toggle}
             </div>
-            {titles(view.subtitle, undefined, head.lines)}
+            {titles(view.subtitle, undefined, plan.head)}
           </div>
         ) : (
-          header(view.subtitle, true)
+          <div className="mhw-head">
+            {lead(HEADER)}
+            {titles(view.subtitle, undefined, plan.head)}
+            {toggle}
+          </div>
         )}
-        {plan.lines > 1 ? (
+        {plan.inline ? (
+          // Too low for buttons under the state: the state with the buttons at its end, the thin bar under them.
+          <>
+            {detailLine && detailLine !== bigText ? <div className="mhw-detail">{detailLine}</div> : null}
+            <div className="mhw-value-line">
+              {plan.lines > 1 ? (
+                <div className="mhw-value">
+                  <span className="mhw-number mhw-number-2" style={{ fontSize: `${plan.value}px` }}>
+                    {bigText}
+                  </span>
+                </div>
+              ) : (
+                big(plan.value, bigText)
+              )}
+              {controls(view.controls.slice(0, plan.controls), true)}
+            </div>
+            {bar(true)}
+          </>
+        ) : plan.lines > 1 ? (
           <div className="mhw-value">
             <span className="mhw-number mhw-number-2" style={{ fontSize: `${plan.value}px` }}>
               {bigText}
@@ -549,9 +590,13 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
         ) : (
           big(plan.value, bigText)
         )}
-        {detailLine && detailLine !== bigText ? <div className="mhw-detail">{detailLine}</div> : null}
-        {progress}
-        {controls(view.controls.slice(0, plan.controls))}
+        {plan.inline ? null : (
+          <>
+            {detailLine && detailLine !== bigText ? <div className="mhw-detail">{detailLine}</div> : null}
+            {progress}
+            {controls(view.controls.slice(0, plan.controls))}
+          </>
+        )}
       </>
     );
   }
@@ -580,7 +625,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
     const line = list ? (view.detail ?? view.subtitle) : (view.subtitle ?? view.detail);
     const shown = list ? [] : view.controls.slice(0, plan.controls);
     let extra: ReactNode = null;
-    let room = innerW - (view.toggle ? 50 : 0) - shown.length * (BUTTON + GAP);
+    let room = innerW - (view.toggle ? TOGGLE + GAP : 0) - shown.length * (BUTTON + GAP);
     if (view.layout === 'forecast' && view.days?.length && innerW >= 160) {
       const days = Math.min(4, view.days.length, Math.floor((innerW - 70) / 40));
       room -= days * 40;
@@ -599,7 +644,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
       extra = <Chart series={view.series} />;
     }
     const text = list ? (view.value ?? view.message ?? '') : (value ?? '');
-    const px = valueSize(text, list ? '' : (view.unit ?? ''), room, innerH - 34 - 4, list ? 22 : 30);
+    const px = valueSize(text, list ? '' : (view.unit ?? ''), room, innerH - 34 - 4, list ? 20 : 28);
     return (
       <>
         <div className="mhw-head">
@@ -620,6 +665,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
           {controls(shown, true)}
           {toggle}
         </div>
+        {!list && plan.bar ? bar(true) : null}
       </>
     );
   }
@@ -667,7 +713,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
     <div
       className={classes}
       style={style}
-      aria-label={cls === 'small' && (view.avatar || people) ? `${view.title}: ${reading ?? ''}` : undefined}
+      aria-label={(cls === 'small' && (view.avatar || people)) || cls === 'tall' ? `${view.title}${reading ? `: ${reading}` : ''}` : undefined}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}

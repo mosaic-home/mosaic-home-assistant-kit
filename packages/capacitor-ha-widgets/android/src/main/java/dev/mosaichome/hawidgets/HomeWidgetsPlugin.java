@@ -64,6 +64,24 @@ public class HomeWidgetsPlugin extends Plugin {
         call.resolve(out);
     }
 
+    /**
+     * How the launcher draws widgets: {cornerRadius, innerRadius} in dp (its own on Android 12+, Material's
+     * before) and, on Android 12+, the phone's palette as widget colours ({palette: {light, dark}}).
+     */
+    @PluginMethod
+    public void launcher(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("cornerRadius", Theme.systemRadiusDp(getContext()));
+        out.put("innerRadius", Theme.systemInnerRadiusDp(getContext()));
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            JSObject palette = new JSObject();
+            palette.put("light", Theme.dynamicPalette(getContext(), false, null));
+            palette.put("dark", Theme.dynamicPalette(getContext(), true, null));
+            out.put("palette", palette);
+        }
+        call.resolve(out);
+    }
+
     /** {account: {accountId, urls, clientId, temperatureUnit, lengthUnit?} | null}. */
     @PluginMethod
     public void setAccount(PluginCall call) {

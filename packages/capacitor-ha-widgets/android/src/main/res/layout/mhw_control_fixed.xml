@@ -2,8 +2,8 @@
 <!-- A button of fixed width, for one-row widgets. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/mhw_control"
-    android:layout_width="38dp"
-    android:layout_height="38dp"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
     android:layout_marginStart="6dp">
 
     <ImageView
@@ -16,7 +16,7 @@
 
     <ImageView
         android:id="@+id/mhw_control_icon"
-        android:layout_width="20dp"
-        android:layout_height="20dp"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
         android:layout_gravity="center" />
 </FrameLayout>

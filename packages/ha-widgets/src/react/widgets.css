@@ -93,7 +93,7 @@
   flex: none;
   width: 38px;
   height: 38px;
-  border-radius: 32%;
+  border-radius: var(--mhw-badge-radius, 32%);
   color: var(--mhw-tone);
   background: linear-gradient(color-mix(in srgb, var(--mhw-tone) 26%, transparent), color-mix(in srgb, var(--mhw-tone) 14%, transparent));
 }
@@ -196,8 +196,8 @@
   display: grid;
   place-items: center;
   flex: 1;
-  height: 34px;
-  min-width: 30px;
+  height: 48px;
+  min-width: 48px;
   border: 0;
   border-radius: var(--mh-radius-control, 14px);
   background: var(--mh-surface-raised, #273043);
@@ -207,7 +207,7 @@
 
 .mhw-controls.is-fixed .mhw-control {
   flex: none;
-  width: 34px;
+  width: 48px;
 }
 
 .mhw-control.is-active {
@@ -218,11 +218,13 @@
 .mhw-switch {
   position: relative;
   flex: none;
-  width: 44px;
-  height: 26px;
+  box-sizing: content-box;
+  width: 52px;
+  height: 32px;
   border: 0;
   padding: 0;
-  border-radius: 13px;
+  margin: 8px 0;
+  border-radius: 16px;
   background: var(--mh-surface-raised, #323d54);
   cursor: pointer;
 }
@@ -230,10 +232,10 @@
 .mhw-switch::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--mh-text-muted, #9ca7ba);
   transition: transform var(--mh-duration-fast, 120ms) var(--mh-ease, ease);
@@ -244,22 +246,23 @@
 }
 
 .mhw-switch.is-on::after {
-  transform: translateX(18px);
+  transform: translateX(20px);
   background: var(--mh-on-accent, #0a1220);
 }
 
 .mhw-switch-sm {
-  width: 34px;
-  height: 20px;
+  width: 44px;
+  height: 28px;
+  margin: 0;
 }
 
 .mhw-switch-sm::after {
-  width: 14px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
 }
 
 .mhw-switch-sm.is-on::after {
-  transform: translateX(14px);
+  transform: translateX(16px);
 }
 
 .mhw-message {
@@ -304,6 +307,33 @@
 
 .mhw-small .mhw-unit {
   font-size: 11px;
+}
+
+/* Tall: one narrow column taller than wide: the icon on top; the state, the name and the switch at the foot. */
+.mhw-tall {
+  align-items: flex-start;
+  text-align: start;
+}
+
+.mhw-tall .mhw-value {
+  margin: 0;
+  max-width: 100%;
+}
+
+.mhw-tall .mhw-number {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.mhw-tall .mhw-title {
+  margin-top: 4px;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.mhw-tall .mhw-switch {
+  margin: 4px 0 0;
 }
 
 /* Short: one row on an upright phone: the name, then the state with its buttons and switch. */
@@ -446,7 +476,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  height: 34px;
+  height: 48px;
   flex: none;
   padding: 0 4px;
   border-radius: var(--mh-radius-sm, 8px);
@@ -472,7 +502,7 @@
 }
 
 .mhw-row-title {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mh-text, #f2f4f8);
   white-space: nowrap;
   overflow: hidden;
@@ -480,7 +510,7 @@
 }
 
 .mhw-row-detail {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--mh-text-muted, #9ca7ba);
   white-space: nowrap;
   overflow: hidden;
@@ -1028,4 +1058,10 @@
 .mhw-media.has-art .mhw-subtitle,
 .mhw-media.has-art .mhw-detail {
   opacity: 0.8;
+}
+
+/* The thin bar under a row of the state and its buttons. */
+.mhw-progress.is-thin {
+  height: 4px;
+  margin-top: 4px;
 }

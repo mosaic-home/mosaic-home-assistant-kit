@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="32dp"
+    android:minHeight="48dp"
     android:orientation="horizontal">
 
     <ImageView
@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/mhw_row_detail"
@@ -35,7 +35,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:visibility="gone" />
     </LinearLayout>
 
@@ -50,8 +50,8 @@
 
     <ImageView
         android:id="@+id/mhw_row_switch"
-        android:layout_width="34dp"
-        android:layout_height="20dp"
+        android:layout_width="44dp"
+        android:layout_height="28dp"
         android:layout_marginStart="8dp"
         android:contentDescription="@null"
         android:visibility="gone" />

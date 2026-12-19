@@ -1,0 +1,96 @@
+package dev.mosaichome.hawidgets;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.List;
+
+/**
+ * Runs the shared sizing cases (`ha-widgets/test/sizing-cases.txt`, also run by the TypeScript tests)
+ * against Sizing.java, so the home screen lays widgets out exactly as the app's previews do.
+ * Usage: java dev.mosaichome.hawidgets.SizingCheck <cases file>
+ */
+public final class SizingCheck {
+
+    private SizingCheck() {}
+
+    public static void main(String[] args) throws IOException {
+        List<String> lines = Files.readAllLines(Paths.get(args[0]), StandardCharsets.UTF_8);
+        int checked = 0;
+        int failed = 0;
+        for (String line : lines) {
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] f = line.split("\\|", -1);
+            String got;
+            String want;
+            switch (f[0]) {
+                case "class":
+                    got = Sizing.classOf(d(f[1]), d(f[2])).name().toLowerCase(java.util.Locale.ROOT);
+                    want = f[3];
+                    break;
+                case "value":
+                    got = String.valueOf(Sizing.valueSize(f[1], f[2], d(f[3]), d(f[4]), d(f[5]), d(f[6])));
+                    want = f[7];
+                    break;
+                case "buttons":
+                    got = String.valueOf(Sizing.buttonsFit(i(f[1]), d(f[2])));
+                    want = f[3];
+                    break;
+                case "header": {
+                    Sizing.Header h = Sizing.header(d(f[1]), d(f[2]), f[3], b(f[4]), b(f[5]));
+                    got = h.stacked + "|" + h.lines + "|" + n(h.height);
+                    want = f[6] + "|" + f[7] + "|" + f[8];
+                    break;
+                }
+                case "tile": {
+                    Sizing.Parts p = new Sizing.Parts();
+                    p.title = f[3];
+                    p.subtitle = b(f[4]);
+                    p.value = f[5];
+                    p.unit = f[6];
+                    p.detail = b(f[7]);
+                    p.progress = b(f[8]);
+                    p.controls = i(f[9]);
+                    p.toggle = b(f[10]);
+                    Sizing.Tile t = Sizing.tile(d(f[1]), d(f[2]), p);
+                    got = t.value + "|" + t.controls + "|" + t.lines + "|" + t.toggle + "|" + t.inline + "|" + t.head + "|" + t.bar;
+                    want = f[11] + "|" + f[12] + "|" + f[13] + "|" + f[14] + "|" + f[15] + "|" + f[16] + "|" + f[17];
+                    break;
+                }
+                case "list": {
+                    int[] l = Sizing.list(d(f[1]), i(f[2]), b(f[3]));
+                    got = l[0] + "|" + l[1];
+                    want = f[4] + "|" + f[5];
+                    break;
+                }
+                default:
+                    throw new IllegalArgumentException("Unknown case: " + line);
+            }
+            checked++;
+            if (!got.equals(want)) {
+                failed++;
+                System.out.println("FAIL " + line + " -> " + got);
+            }
+        }
+        System.out.println("Sizing.java: " + (checked - failed) + " of " + checked + " shared cases pass");
+        if (failed > 0 || checked == 0) System.exit(1);
+    }
+
+    private static double d(String s) {
+        return Double.parseDouble(s);
+    }
+
+    private static int i(String s) {
+        return Integer.parseInt(s);
+    }
+
+    private static boolean b(String s) {
+        return Boolean.parseBoolean(s);
+    }
+
+    /** A dp height as the TypeScript side prints it (no ".0" for whole numbers). */
+    private static String n(double value) {
+        return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
+    }
+}

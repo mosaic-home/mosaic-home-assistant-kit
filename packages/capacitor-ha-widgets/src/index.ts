@@ -24,11 +24,17 @@ export interface WidgetTheme {
   mode: 'system' | 'light' | 'dark';
   light: WidgetPalette;
   dark: WidgetPalette;
-  corners: 'sharp' | 'small' | 'medium' | 'round';
+  /** `system`: the launcher's own widget radius (Android 12+; Material's 16 dp before). */
+  corners: 'system' | 'sharp' | 'small' | 'medium' | 'round';
   /** 0..1: how solid the background is. */
   opacity: number;
   /** The theme it was made from, for the app's own pickers. */
   themeId?: string;
+  /**
+   * Android 12+: colours from the phone's own palette (the wallpaper's), keeping `light`/`dark`'s status
+   * colours; older phones draw `light` and `dark`.
+   */
+  dynamic?: boolean;
 }
 
 /** The account widgets use when the app isn't running. Its tokens stay in the plugin's secure storage. */
@@ -58,8 +64,19 @@ export interface PlacedWidget {
   height: number;
 }
 
+/** How the launcher draws widgets, in dp. */
+export interface LauncherInfo {
+  /** The widget's corner radius ("system" corners). */
+  cornerRadius: number;
+  /** The radius for containers inside a widget. */
+  innerRadius: number;
+  /** Android 12+: the phone's palette as widget colours (without the status, heating and cooling colours, which stay the theme’s). */
+  palette?: { light: Partial<WidgetPalette>; dark: Partial<WidgetPalette> };
+}
+
 interface HomeWidgetsPlugin {
   isSupported(): Promise<{ engine: boolean; pinning: boolean }>;
+  launcher(): Promise<LauncherInfo>;
   setAccount(options: { account: WidgetAccount | null }): Promise<void>;
   list(): Promise<{ widgets: PlacedWidget[] }>;
   save(options: { widgetId: number; config: WidgetConfig; theme: WidgetTheme }): Promise<void>;
@@ -83,6 +100,10 @@ const native = Capacitor.getPlatform() === 'android';
  */
 export const homeWidgets = {
   available: native,
+  /** The launcher's widget corners; Material's defaults off Android. */
+  async launcher(): Promise<LauncherInfo> {
+    return native ? plugin.launcher() : { cornerRadius: 16, innerRadius: 8 };
+  },
   async isSupported(): Promise<{ engine: boolean; pinning: boolean }> {
     return native ? plugin.isSupported() : { engine: false, pinning: false };
   },

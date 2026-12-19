@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { buildView, buttonsFit, cellDp, headerPlan, listPlan, newConfig, sizeClassOf, tilePlan, valueSize } from '../src/index.ts';
+import { VALUE_STEPS, buildView, buttonsFit, cellDp, gridDp, headerPlan, launcherGrid, listPlan, newConfig, sizeClassOf, tilePlan, valueSize } from '../src/index.ts';
 import { iconPath } from '../src/icons.ts';
 import { WidgetView } from '../src/react/index.ts';
 import type { CellSize, EntityState, WidgetConfig, WidgetContext } from '../src/types.ts';
@@ -18,37 +20,83 @@ describe('sizing', () => {
     expect(cellDp({ width: 4, height: 2 })).toEqual({ width: 276, height: 220 });
   });
 
-  it('tells a one-row widget on an upright phone from a landscape strip and a two-row card', () => {
+  it('works out a launcher’s grid from the sizes it reports for placed widgets', () => {
+    // A tablet launcher: 1×1 = 82 × 160, 2×1 = 181 × 160, 4×2 = 378 × 336.
+    const grid = launcherGrid([
+      { cells: { width: 1, height: 1 }, dp: { width: 82, height: 160 } },
+      { cells: { width: 2, height: 1 }, dp: { width: 181, height: 160 } },
+      { cells: { width: 2, height: 2 }, dp: { width: 181, height: 336 } },
+      { cells: { width: 4, height: 2 }, dp: { width: 378, height: 336 } },
+    ]);
+    expect(grid).not.toBeNull();
+    // The launcher's own 3×1 is 280 × 160.
+    expect(gridDp({ width: 3, height: 1 }, grid)).toEqual({ width: 279, height: 160 });
+    expect(gridDp({ width: 1, height: 2 }, grid)).toEqual({ width: 82, height: 336 });
+    // One size only: the reference grid's gap is assumed.
+    expect(gridDp({ width: 2, height: 2 }, launcherGrid([{ cells: { width: 1, height: 1 }, dp: { width: 82, height: 160 } }]))).toEqual({ width: 180, height: 336 });
+    expect(launcherGrid([])).toBeNull();
+    expect(gridDp({ width: 2, height: 1 }, null)).toEqual(cellDp({ width: 2, height: 1 }));
+  });
+
+  it('tells a tablet’s tall cell from a phone’s square one, a strip, a row and a card', () => {
     expect(sizeClassOf(57, 102)).toBe('small');
+    expect(sizeClassOf(82, 160)).toBe('tall');
     expect(sizeClassOf(130, 102)).toBe('short');
-    expect(sizeClassOf(276, 102)).toBe('short');
     expect(sizeClassOf(276, 80)).toBe('wide');
+    expect(sizeClassOf(181, 160)).toBe('medium');
     expect(sizeClassOf(130, 220)).toBe('medium');
     expect(sizeClassOf(276, 220)).toBe('large');
-    expect(sizeClassOf(130, 338)).toBe('large');
   });
 
-  it('makes the big text as large as fits, and no larger', () => {
-    expect(valueSize('Unavailable', '', 106, 100, 48)).toBe(18);
-    expect(valueSize('7', '', 250, 300, 64)).toBe(64);
-    expect(valueSize('12.4', '°C', 106, 30, 48)).toBe(25);
+  it('takes the big text from fixed steps, so neighbours match', () => {
+    expect(valueSize('7', '', 250, 300, 57)).toBe(57);
+    expect(valueSize('12.4', '°C', 106, 30, 45)).toBe(24);
+    // Two values that fit slightly different continuous sizes land on the same step.
+    expect(valueSize('21.5', '°C', 160, 50, 45)).toBe(valueSize('19.0', '°C', 150, 48, 45));
+    for (const size of [valueSize('Unavailable', '', 106, 100, 45), valueSize('On', '', 62, 60, 28, 11)]) expect(VALUE_STEPS).toContain(size);
   });
 
-  it('shows all the buttons or none of a set, never a lone one', () => {
+  it('keeps every button 48 dp, showing all of a set or none, never a lone one', () => {
     expect(buttonsFit(3, 106)).toBe(2);
     expect(buttonsFit(2, 30)).toBe(0);
     expect(buttonsFit(1, 30)).toBe(0);
-    expect(buttonsFit(3, 300)).toBe(3);
+    expect(buttonsFit(3, 157)).toBe(3);
+    expect(tilePlan(276, 220, { ...parts, controls: 3 }).controls).toBe(3);
   });
 
-  it('keeps three buttons in a narrow card by narrowing them', () => {
-    expect(tilePlan(130, 220, { ...parts, controls: 3 }).controls).toBe(3);
+  it('leaves buttons off a card where they would shrink the state', () => {
+    const light = { ...parts, detail: true, progress: true, controls: 3, toggle: true };
+    expect(tilePlan(181, 160, light)).toMatchObject({ controls: 0, value: 20 });
+    expect(tilePlan(276, 220, light).controls).toBe(3);
+    // A wide one-row tablet cell is a row: the state with its buttons beside it.
+    expect(sizeClassOf(280, 160)).toBe('short');
+    expect(tilePlan(280, 160, light)).toMatchObject({ controls: 2, value: 28, bar: true });
   });
 
-  it('stacks the header in narrow cards so long names get two lines', () => {
+  it('puts the state and its buttons on one row in a 2×1 tablet cell, keeping the controls', () => {
+    // 136 dp inside: a 73 dp header (switch row and a one-line name), 6, a 48 dp row, the 8 dp bar.
+    const light = { ...parts, title: 'Living Room RGBWW Lights', value: '71%', progress: true, controls: 3, toggle: true };
+    expect(tilePlan(181, 160, light)).toMatchObject({ inline: true, controls: 2, head: 1, value: 28 });
+    // A short name keeps the row and its two buttons; a two-line name stays when the height allows.
+    expect(tilePlan(181, 160, { ...parts, title: 'Living Room Fan', value: 'Off', controls: 2, toggle: true })).toMatchObject({ inline: true, controls: 2 });
+    expect(tilePlan(181, 200, light)).toMatchObject({ inline: true, head: 2 });
+    // A state of two words takes the row's two lines rather than shrinking.
+    expect(tilePlan(181, 160, { ...parts, value: 'Open 10%', progress: true, controls: 3 })).toMatchObject({ inline: true, lines: 2, value: 20 });
+  });
+
+  it('gives a tall cell the icon, a readable state, the name and its switch', () => {
+    expect(tilePlan(82, 160, { ...parts, value: 'On', toggle: true })).toMatchObject({ toggle: true, value: 18 });
+    expect(tilePlan(82, 160, { ...parts, value: 'On' }).value).toBe(28);
+    // A short tall cell drops the switch before the state; the whole cell still toggles.
+    expect(tilePlan(82, 120, { ...parts, value: 'On', toggle: true }).toggle).toBe(false);
+  });
+
+  it('gives long names two lines in cards before they are cut', () => {
     expect(headerPlan(130, 220, 'Living room ceiling spotlights', false)).toMatchObject({ stacked: true, lines: 2 });
     expect(headerPlan(130, 220, 'Hall', false)).toMatchObject({ stacked: true, lines: 1 });
-    expect(headerPlan(276, 220, 'Living room ceiling spotlights', false).stacked).toBe(false);
+    expect(headerPlan(181, 336, 'Bedroom Thermostat', false)).toMatchObject({ stacked: true, lines: 2 });
+    expect(headerPlan(378, 336, 'Living room ceiling spotlights', true, true)).toMatchObject({ stacked: false, lines: 2, height: 54 });
+    expect(headerPlan(130, 102, 'Living room ceiling spotlights', false).lines).toBe(1);
   });
 
   it('splits words over two lines when one line would be small', () => {
@@ -57,10 +105,47 @@ describe('sizing', () => {
     expect(tilePlan(276, 220, { ...parts, value: 'Cotton 40° eco', controls: 2 }).lines).toBe(1);
   });
 
-  it('closes a list that does not fit with a count of the rest', () => {
+  it('closes a list of 48 dp rows that does not fit with a count of the rest', () => {
     expect(listPlan(220, 2, false)).toEqual({ shown: 2, more: 0 });
-    expect(listPlan(220, 7, false)).toEqual({ shown: 3, more: 4 });
-    expect(listPlan(220, 7, true)).toEqual({ shown: 2, more: 5 });
+    expect(listPlan(220, 7, false)).toEqual({ shown: 2, more: 5 });
+    expect(listPlan(336, 9, false)).toEqual({ shown: 5, more: 4 });
+  });
+
+  // The same cases run against Sizing.java (`npm run test:java`), so the home screen and the preview agree.
+  describe('shared cases', () => {
+    const lines = readFileSync(join(import.meta.dirname, 'sizing-cases.txt'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'));
+    const bool = (s: string | undefined) => s === 'true';
+    it('has cases of every kind', () => {
+      for (const kind of ['class', 'value', 'buttons', 'header', 'tile', 'list']) expect(lines.some((l) => l.startsWith(`${kind}|`))).toBe(true);
+    });
+    it.each(lines)('%s', (line) => {
+      const f = line.split('|');
+      const n = (i: number) => Number(f[i]);
+      switch (f[0]) {
+        case 'class':
+          expect(sizeClassOf(n(1), n(2))).toBe(f[3]);
+          break;
+        case 'value':
+          expect(valueSize(f[1]!, f[2]!, n(3), n(4), n(5), n(6))).toBe(n(7));
+          break;
+        case 'buttons':
+          expect(buttonsFit(n(1), n(2))).toBe(n(3));
+          break;
+        case 'header':
+          expect(headerPlan(n(1), n(2), f[3]!, bool(f[4]), bool(f[5]))).toEqual({ stacked: bool(f[6]), lines: n(7), height: n(8) });
+          break;
+        case 'tile':
+          expect(
+            tilePlan(n(1), n(2), { title: f[3]!, subtitle: bool(f[4]), value: f[5]!, unit: f[6]!, detail: bool(f[7]), progress: bool(f[8]), controls: n(9), toggle: bool(f[10]) }),
+          ).toEqual({ value: n(11), controls: n(12), lines: n(13), toggle: bool(f[14]), inline: bool(f[15]), head: n(16), bar: bool(f[17]) });
+          break;
+        case 'list':
+          expect(listPlan(n(1), n(2), bool(f[3]))).toEqual({ shown: n(4), more: n(5) });
+          break;
+        default:
+          throw new Error(`Unknown case ${f[0]}`);
+      }
+    });
   });
 });
 
@@ -85,6 +170,34 @@ describe('React renderer at phone sizes', () => {
     expect(html).toContain('Coffee machine');
   });
 
+  it('lays a tablet’s tall cell out top to bottom: icon, state, name on two lines, switch', () => {
+    const plug = state('switch.coffee', 'on', { friendly_name: 'Coffee machine' });
+    const html = renderToStaticMarkup(
+      createElement(WidgetView, { view: buildView(config('switch', ['switch.coffee']), { states: { 'switch.coffee': plug } }, context), size: { width: 1, height: 1 }, dp: { width: 82, height: 160 }, icon: iconPath }),
+    );
+    expect(html).toContain('mhw-tall');
+    expect(html).toMatch(/mhw-badge[^>]*width:40px/);
+    expect(html).toMatch(/mhw-number[^>]*font-size:18px[^>]*>On</);
+    expect(html).toMatch(/mhw-title mhw-title-2">Coffee machine<.*role="switch"/);
+  });
+
+  it('keeps a 2×1 light’s buttons, on one row with its state, and the bar under them', () => {
+    const lamp = state('light.ceiling', 'on', { friendly_name: 'Living room ceiling spotlights', brightness: 128, supported_color_modes: ['brightness'] });
+    const html = renderToStaticMarkup(
+      createElement(WidgetView, { view: buildView(config('light', ['light.ceiling']), { states: { 'light.ceiling': lamp } }, context), size: { width: 2, height: 1 }, dp: { width: 181, height: 160 }, icon: iconPath }),
+    );
+    expect(html).toMatch(/mhw-value-line.*mhw-controls is-fixed.*mhw-control.*mhw-control/);
+    expect(html).toContain('mhw-progress is-thin');
+  });
+
+  it('gives a long name two lines in a wide card', () => {
+    const lamp = state('light.ceiling', 'on', { friendly_name: 'Living room ceiling spotlights', brightness: 128, supported_color_modes: ['brightness'] });
+    const html = renderToStaticMarkup(
+      createElement(WidgetView, { view: buildView(config('light', ['light.ceiling']), { states: { 'light.ceiling': lamp } }, context), size: { width: 4, height: 2 }, dp: { width: 378, height: 336 }, icon: iconPath }),
+    );
+    expect(html).toContain('mhw-title mhw-title-2">Living room ceiling spotlights<');
+  });
+
   it('says a device is unavailable in the big text, not a faint footnote', () => {
     const gone = state('input_number.humidity', 'unavailable', { friendly_name: 'Target humidity' });
     const html = draw(config('number', ['input_number.humidity']), [gone], { width: 2, height: 2 });
@@ -95,6 +208,6 @@ describe('React renderer at phone sizes', () => {
   it('counts the rows a list has no room for', () => {
     const lights = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => state(`light.${id}`, 'on', { friendly_name: `Lamp ${id}` }));
     const html = draw(config('light', lights.map((l) => l.entity_id)), lights, { width: 2, height: 2 });
-    expect(html).toContain('+3 more');
+    expect(html).toContain('+4 more');
   });
 });
