@@ -231,7 +231,10 @@ public final class HaRest {
                 if (!"auth_ok".equals(auth.optString("type"))) throw new Failure("Home Assistant sent something unexpected", false);
                 client.send(new JSONObject().put("id", 1).put("type", "render_template").put("template", template)
                         .put("report_errors", true).toString());
+                // A whole answer within 20 s, however many other messages arrive in between.
+                long deadline = System.currentTimeMillis() + 20_000;
                 while (true) {
+                    if (System.currentTimeMillis() > deadline) throw new Failure("Home Assistant took too long", false);
                     JSONObject message = new JSONObject(text(client.receive()));
                     JSONObject error = message.optJSONObject("error");
                     JSONObject event = message.optJSONObject("event");
