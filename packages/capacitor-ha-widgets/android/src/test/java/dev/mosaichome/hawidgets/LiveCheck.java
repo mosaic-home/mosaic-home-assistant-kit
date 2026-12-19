@@ -73,6 +73,12 @@ public final class LiveCheck {
         check("an unknown need kind is ignored", of(new Listeners.Need("future", "light.x", null, null, null)).isEmpty());
         check("a state need without an entity is ignored", of(state(""), state(null)).isEmpty());
         check("a null kind is ignored", of(new Listeners.Need(null, "light.x", null, null, null)).isEmpty());
+        Listeners.Listens kept = of(new Listeners.Need("template", null, null, "{{ states | count }}", null,
+                new Listeners.Listens(set("person.alex"), set("zone"), false)));
+        check("a template's kept listeners replace reading its text", kept.entities.equals(set("person.alex")) && kept.domains.equals(set("zone")) && !kept.all);
+        Listeners.Listens clock = of(new Listeners.Need("template", null, null, "{{ now() }}", null,
+                new Listeners.Listens(set(), set(), false)));
+        check("a template that reads only the time listens to no entity", clock.isEmpty());
 
         check("affectedBy: own entity", light.affectedBy("light.kitchen"));
         check("affectedBy: another entity", !light.affectedBy("light.hall"));

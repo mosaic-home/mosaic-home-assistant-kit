@@ -1,7 +1,7 @@
 // Compiles and runs the dependency-free Java checks (needs a JDK on the path): the token scope, the
-// WebSocket client, how a template answer on the WebSocket is read, the widget sizing rules against the cases
-// the TypeScript tests share, and the live update rules (which widgets a change affects, tap bursts, reconnect
-// backoff, when live mode runs).
+// WebSocket client, when a failed call counts as signed out, how a template answer on the WebSocket is read,
+// the widget sizing rules against the cases the TypeScript tests share, and the live update rules (which widgets
+// a change affects, tap bursts, reconnect backoff, when live mode runs).
 // Not part of `npm run check`, which must pass without a JDK; CI and maintainers run `npm run test:java`.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -31,7 +31,17 @@ const checks: { sources: string[]; main: string; args: string[] }[] = [
     args: [],
   },
   {
-    sources: [join(widgets, 'main', 'java', widgetsPkg, 'Sizing.java'), join(widgets, 'test', 'java', widgetsPkg, 'SizingCheck.java')],
+    sources: [join(ha, 'main', 'java', haPkg, 'AuthRetry.java'), join(ha, 'test', 'java', haPkg, 'AuthRetryCheck.java')],
+    main: 'dev.mosaichome.ha.AuthRetryCheck',
+    args: [],
+  },
+  {
+    sources: [join(widgets, 'main', 'java', widgetsPkg, 'FailureNotice.java'), join(widgets, 'test', 'java', widgetsPkg, 'FailureNoticeCheck.java')],
+    main: 'dev.mosaichome.hawidgets.FailureNoticeCheck',
+    args: [],
+  },
+  {
+    sources: [join(widgets, 'main', 'java', widgetsPkg, 'Sizing.java'), join(widgets, 'main', 'java', widgetsPkg, 'PersonLayout.java'), join(widgets, 'test', 'java', widgetsPkg, 'SizingCheck.java')],
     main: 'dev.mosaichome.hawidgets.SizingCheck',
     args: [join(packages, 'ha-widgets', 'test', 'sizing-cases.txt')],
   },

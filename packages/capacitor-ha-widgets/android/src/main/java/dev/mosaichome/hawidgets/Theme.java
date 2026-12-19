@@ -184,4 +184,14 @@ final class Theme {
     static int alpha(int color, float alpha) {
         return Color.argb(Math.round(Color.alpha(color) * alpha), Color.red(color), Color.green(color), Color.blue(color));
     }
+
+    /** `share` (0..1) of `a` and the rest of `b`, channel by channel in sRGB (as CSS `color-mix(in srgb, …)`). */
+    static int mix(int a, int b, float share) {
+        float rest = 1 - share;
+        return Color.argb(
+                Math.round(Color.alpha(a) * share + Color.alpha(b) * rest),
+                Math.round(Color.red(a) * share + Color.red(b) * rest),
+                Math.round(Color.green(a) * share + Color.green(b) * rest),
+                Math.round(Color.blue(a) * share + Color.blue(b) * rest));
+    }
 }

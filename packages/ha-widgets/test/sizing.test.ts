@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { VALUE_STEPS, buildView, buttonsFit, cellDp, gridDp, headerPlan, launcherGrid, listPlan, newConfig, sizeClassOf, tilePlan, valueSize } from '../src/index.ts';
 import { iconPath } from '../src/icons.ts';
 import { WidgetView } from '../src/react/index.ts';
+import { detailRoom, peopleGrid, peopleSpacing, rowDetail, type PeopleLevel } from '../src/react/personLayout.ts';
 import type { CellSize, EntityState, WidgetConfig, WidgetContext } from '../src/types.ts';
 
 const context: WidgetContext = { now: Date.UTC(2026, 3, 14, 10, 0, 0), locale: 'en-GB', temperatureUnit: '°C' };
@@ -137,11 +138,31 @@ describe('sizing', () => {
         case 'tile':
           expect(
             tilePlan(n(1), n(2), { title: f[3]!, subtitle: bool(f[4]), value: f[5]!, unit: f[6]!, detail: bool(f[7]), progress: bool(f[8]), controls: n(9), toggle: bool(f[10]) }),
-          ).toEqual({ value: n(11), controls: n(12), lines: n(13), toggle: bool(f[14]), inline: bool(f[15]), head: n(16), bar: bool(f[17]) });
+          ).toEqual({ value: n(11), controls: n(12), lines: n(13), toggle: bool(f[14]), inline: bool(f[15]), head: n(16), bar: bool(f[17]), extra: 0 });
           break;
         case 'list':
           expect(listPlan(n(1), n(2), bool(f[3]))).toEqual({ shown: n(4), more: n(5) });
           break;
+        case 'extra': {
+          const t = tilePlan(n(1), n(2), { title: 'Energy', subtitle: false, value: f[3]!, unit: f[4]!, detail: true, progress: bool(f[5]), extra: n(6), controls: 0, toggle: false });
+          expect(`${t.value}|${t.extra}`).toBe(`${f[7]}|${f[8]}`);
+          break;
+        }
+        case 'people': {
+          const g = peopleGrid(n(1), n(2), n(3), bool(f[4]));
+          expect(`${g.columns}|${g.lines}|${g.header}|${g.level}`).toBe(f.slice(5).join('|'));
+          break;
+        }
+        case 'spacing': {
+          const s = peopleSpacing(peopleGrid(n(1), n(2), n(3), true), n(1), n(3), true);
+          expect(`${s.line}|${s.face}`).toBe(`${f[4]}|${f[5]}`);
+          break;
+        }
+        case 'detail': {
+          const room = detailRoom(f[1] as PeopleLevel, n(2), n(3), f[4]!, n(5));
+          expect(rowDetail(f[6]!, f[7]!, room)).toBe(f[8] ?? '');
+          break;
+        }
         default:
           throw new Error(`Unknown case ${f[0]}`);
       }

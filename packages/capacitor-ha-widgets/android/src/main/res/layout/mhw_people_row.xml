@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A person in a list: face, name with the place under it, and the distance where there is room. -->
+<!-- A person in a list: face, name with the place (or a chip, with the detail beside or under it), and a chip or the distance at the end where there is room. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/mhw_row"
     android:layout_width="0dp"
@@ -15,6 +15,7 @@
         android:contentDescription="@null" />
 
     <LinearLayout
+        android:id="@+id/mhw_row_text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="9dp"
@@ -31,12 +32,38 @@
             android:maxLines="1"
             android:textSize="13sp" />
 
-        <TextView
-            android:id="@+id/mhw_row_detail"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
-            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/mhw_row_chip_inline"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="5dp"
+                android:contentDescription="@null"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/mhw_row_detail"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/mhw_row_detail_under"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textSize="11sp"
@@ -51,5 +78,13 @@
         android:fontFamily="sans-serif-medium"
         android:maxLines="1"
         android:textSize="13sp"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/mhw_row_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@null"
         android:visibility="gone" />
 </LinearLayout>

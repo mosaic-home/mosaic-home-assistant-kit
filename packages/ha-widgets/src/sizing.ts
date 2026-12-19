@@ -188,6 +188,8 @@ export interface TileParts {
   value: string;
   unit: string;
   detail: boolean;
+  /** Lines under the detail line (a Template widget's second and third line). */
+  extra?: number;
   progress: boolean;
   controls: number;
   toggle: boolean;
@@ -208,10 +210,14 @@ export interface TilePlan {
   head: number;
   /** A thin bar under a one-row cell's row. */
   bar: boolean;
+  /** How many of the lines under the detail line show. */
+  extra: number;
 }
 
 type Core = Pick<TilePlan, 'value' | 'controls' | 'lines' | 'toggle'>;
-const done = (core: Core, more: Partial<TilePlan> = {}): TilePlan => ({ ...core, inline: false, head: 1, bar: false, ...more });
+const done = (core: Core, more: Partial<TilePlan> = {}): TilePlan => ({ ...core, inline: false, head: 1, bar: false, extra: 0, ...more });
+/** Lines under the detail line show only while the big text keeps at least this size. */
+const EXTRA_KEEPS = 28;
 
 const longestWord = (words: string[]): string => words.reduce((a, b) => (textEm(b) > textEm(a) ? b : a), '');
 
@@ -263,16 +269,23 @@ export function tilePlan(widthDp: number, heightDp: number, parts: TileParts): T
   const fit = Math.max(buttonsFit(parts.controls, innerW), buttonsFit(parts.controls, innerW, BUTTON_MIN));
   const head = headerPlan(widthDp, heightDp, parts.title, parts.subtitle, parts.toggle);
   const max = cls === 'large' ? 57 : 45;
-  const plan = (controls: number): TilePlan => {
-    const roomH = innerH - head.height - GAP - (parts.detail ? 18 : 0) - (parts.progress ? 14 : 0) - (controls ? BUTTON + GAP + 4 : 0);
+  const plan = (controls: number, extra = 0): TilePlan => {
+    const roomH = innerH - head.height - GAP - (parts.detail ? 18 : 0) - extra * 18 - (parts.progress ? 14 : 0) - (controls ? BUTTON + GAP + 4 : 0);
     const one = valueSize(parts.value, parts.unit, innerW, roomH, max);
     // Words that would come out small on one line take two, each as large as the longest word allows.
     if (one < 24 && words.length > 1 && !parts.unit) {
       const two = valueSize(longestWord(words), '', innerW, roomH / 2, Math.min(max, 28));
-      if (two > one) return done({ value: two, controls, lines: 2, toggle: parts.toggle }, { head: head.lines });
+      if (two > one) return done({ value: two, controls, lines: 2, toggle: parts.toggle }, { head: head.lines, extra });
     }
-    return done({ value: one, controls, lines: 1, toggle: parts.toggle }, { head: head.lines });
+    return done({ value: one, controls, lines: 1, toggle: parts.toggle }, { head: head.lines, extra });
   };
+  // Lines under the detail line (no buttons beside them): as many as leave the big text readable.
+  if (parts.detail && (parts.extra ?? 0) > 0 && !fit) {
+    for (let extra = parts.extra!; extra > 0; extra--) {
+      const withLines = plan(0, extra);
+      if (withLines.value >= EXTRA_KEEPS) return withLines;
+    }
+  }
   const full = plan(fit);
   // The state comes first: buttons that would shrink it below 18 dp do not go under it.
   if (fit && full.value < 18) {

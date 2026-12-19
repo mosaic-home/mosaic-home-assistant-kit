@@ -105,6 +105,21 @@ export function dayText(at: number, now: number, locale: string): string {
   }
 }
 
+/**
+ * Since when, always as a clock time, never "1 hour ago": "since 18:42" today, "since Tue 18:42" within the last
+ * six days, "since 3 Dec" before that.
+ */
+export function clockSinceText(at: number, now: number, locale: string): string {
+  const date = new Date(at);
+  if (date.toDateString() === new Date(now).toDateString()) return `since ${timeText(at, locale)}`;
+  if (now - at < 6 * 86_400_000) return `since ${dayText(at, now, locale)} ${timeText(at, locale)}`;
+  try {
+    return `since ${new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date)}`;
+  } catch {
+    return `since ${date.getDate()}.${date.getMonth() + 1}.`;
+  }
+}
+
 /** "Mon 14:00", "Today 09:30", for an event's start. */
 export function whenText(at: number, now: number, locale: string, allDay: boolean): string {
   const day = dayText(at, now, locale);

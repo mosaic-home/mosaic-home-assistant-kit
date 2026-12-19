@@ -55,6 +55,10 @@ export interface Row {
   initials?: string;
   /** The value and detail in a few words ("2.4 km · Work"), shown instead of them where the row is narrow. */
   brief?: string;
+  /** A short state in a small pill coloured by the row's tone ("Home", "Away", "Work"); kept even where the row is narrow. */
+  chip?: string;
+  /** When the state began ("since 18:42"), shown after the detail where it fits whole. */
+  since?: string;
 }
 
 /** A person shown by their face: the photo when there is one, else their initials on the tone. */
@@ -117,14 +121,19 @@ export interface View {
   unit?: string;
   /** A second line ("Target 22°", "Updated 5 min ago"). */
   detail?: string;
+  /**
+   * Up to three lines under the big text, in place of `detail` where there is room for more than one (the Template
+   * widget's lines); `detail` holds the first, for layouts with room for one.
+   */
+  lines?: string[];
+  /** The widget's own colour ("#rrggbb") in place of its tone's, for the badge, the face's ring and the bar. */
+  color?: string;
   /** 0..1, for brightness, position or volume. */
   progress?: number;
   /** A running timer: renderers count down to this moment (epoch ms) on their own, between updates. */
   countdown?: number;
   /** A dial: where `value` sits between `min` and `max`, with an optional second mark (the room temperature). */
   gauge?: Gauge;
-  /** A colour ("#rrggbb") for the widget's glow in place of its tone's, when the state has one of its own (the sky). */
-  glow?: string;
   /** A main switch: on or off, toggled by `toggle.action`. */
   toggle?: { on: boolean; action: Action };
   controls: Control[];

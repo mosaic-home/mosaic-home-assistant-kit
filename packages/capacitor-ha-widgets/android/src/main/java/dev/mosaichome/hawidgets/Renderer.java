@@ -48,6 +48,8 @@ final class Renderer {
     /** The dark theme, or null when the widget has one fixed theme (one tree). */
     private final Theme night;
     private final String notice;
+    /** Whether the notice is a problem (warning colour) or only says how old the content is (muted). */
+    private final boolean noticeWarns;
     /** The tree being filled: the light one's views, or the dark one's (mhw_root's two trees). */
     private int contentId = R.id.mhw_content;
     private int bgId = R.id.mhw_bg;
@@ -60,7 +62,7 @@ final class Renderer {
     private float buildW;
     private float buildH;
 
-    private Renderer(Context context, int widgetId, JSONObject view, Theme day, Theme night, String notice) {
+    private Renderer(Context context, int widgetId, JSONObject view, Theme day, Theme night, String notice, boolean noticeWarns) {
         this.context = context;
         this.widgetId = widgetId;
         this.view = view;
@@ -68,19 +70,30 @@ final class Renderer {
         this.day = day;
         this.night = night;
         this.notice = notice;
+        this.noticeWarns = noticeWarns;
         this.density = context.getResources().getDisplayMetrics().density;
+    }
+
+    /** The notice's colour: the warning colour for a problem, muted for "Updated 14:46". */
+    private int noticeColor() {
+        return notice != null && noticeWarns ? theme.warning : theme.muted;
     }
 
     /**
      * The widget's views for every size the launcher reports. `notice` replaces the detail line when
-     * set (a refresh that couldn't reach Home Assistant).
+     * set (a problem to fix, in the warning colour).
      */
     static RemoteViews render(Context context, int widgetId, JSONObject widget, JSONObject view, String notice) {
+        return render(context, widgetId, widget, view, notice, true);
+    }
+
+    /** As above; `warns` false draws the notice muted (how old the content is, after a refresh that failed). */
+    static RemoteViews render(Context context, int widgetId, JSONObject widget, JSONObject view, String notice, boolean warns) {
         JSONObject saved = widget == null ? null : widget.optJSONObject("theme");
         // A widget that follows the phone is drawn in both modes, and the launcher shows the one that matches.
         Renderer renderer = Theme.followsPhone(saved)
-                ? new Renderer(context, widgetId, view, Theme.of(context, saved, false), Theme.of(context, saved, true), notice)
-                : new Renderer(context, widgetId, view, Theme.of(context, saved), null, notice);
+                ? new Renderer(context, widgetId, view, Theme.of(context, saved, false), Theme.of(context, saved, true), notice, warns)
+                : new Renderer(context, widgetId, view, Theme.of(context, saved), null, notice, warns);
         Bundle options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId);
         if (Build.VERSION.SDK_INT >= 31 && options != null) {
             ArrayList<SizeF> sizes = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
@@ -192,7 +205,7 @@ final class Renderer {
             else small(root, "button".equals(layout), widthDp, heightDp);
         } else if ("media".equals(layout)) {
             media(root, size, widthDp, heightDp);
-        } else if (size == Sizing.SizeClass.WIDE) {
+        } else if (size == Sizing.SizeClass.WIDE && (people() == null || !hasChips(people()))) {
             wide(root, layout, widthDp, heightDp);
         } else if (people() != null) {
             people(root, people(), widthDp, heightDp);
@@ -225,6 +238,9 @@ final class Renderer {
     }
 
     private int toneColor() {
+        // The widget's own colour ("#rrggbb", a Template widget's colour rule) wins over its tone.
+        String own = view.optString("color", "");
+        if (own.matches("#[0-9a-fA-F]{6}")) return 0xFF000000 | Integer.parseInt(own.substring(1), 16);
         return theme.tone(view.optString("tone", "neutral"));
     }
 
@@ -279,6 +295,8 @@ final class Renderer {
         parts.unit = text("unit");
         String detail = detailText();
         parts.detail = !detail.isEmpty() && !"list".equals(view.optString("layout"));
+        JSONArray lines = view.optJSONArray("lines");
+        parts.extra = lines == null ? 0 : Math.max(0, lines.length() - 1);
         parts.progress = view.has("progress");
         parts.controls = controlCount();
         parts.toggle = view.has("toggle");
@@ -396,7 +414,7 @@ final class Renderer {
 
     private void addDetail(RemoteViews into, int containerId) {
         String detail = detailText();
-        if (!detail.isEmpty()) into.addView(containerId, line(detail, notice != null ? theme.warning : theme.muted, R.layout.mhw_text));
+        if (!detail.isEmpty()) into.addView(containerId, line(detail, noticeColor(), R.layout.mhw_text));
     }
 
     private RemoteViews spacer() {
@@ -523,7 +541,7 @@ final class Renderer {
         if (view.has("avatar") && !value.isEmpty() && !detail.isEmpty() && widthDp >= 200 && heightDp >= 66) {
             head.setViewVisibility(R.id.mhw_head_detail, View.VISIBLE);
             head.setTextViewText(R.id.mhw_head_detail, detail);
-            head.setTextColor(R.id.mhw_head_detail, notice != null ? theme.warning : theme.muted);
+            head.setTextColor(R.id.mhw_head_detail, noticeColor());
             head.setTextColor(R.id.mhw_subtitle, theme.text);
         }
         long countdown = view.optLong("countdown", 0);
@@ -634,6 +652,10 @@ final class Renderer {
         if (!big.isEmpty() || view.optLong("countdown", 0) > 0) root.addView(contentId, valueRow(plan.value, plan.lines, big));
         String detail = detailText();
         if (!detail.isEmpty() && !detail.equals(big)) addDetail(root, contentId);
+        JSONArray lines = view.optJSONArray("lines");
+        for (int i = 1; lines != null && i <= plan.extra && i < lines.length(); i++) {
+            root.addView(contentId, line(lines.optString(i), noticeColor(), R.layout.mhw_text));
+        }
         addProgress(root, contentId, widthDp);
         if (plan.controls > 0) {
             root.addView(contentId, spacer());
@@ -657,7 +679,7 @@ final class Renderer {
         String detail = detailText();
         if (!detail.isEmpty()) {
             dial.setTextViewText(R.id.mhw_text, detail);
-            dial.setTextColor(R.id.mhw_text, notice != null ? theme.warning : theme.muted);
+            dial.setTextColor(R.id.mhw_text, noticeColor());
         } else {
             dial.setViewVisibility(R.id.mhw_text, View.GONE);
         }
@@ -678,7 +700,7 @@ final class Renderer {
         if (!line.isEmpty()) {
             face.setViewVisibility(R.id.mhw_subtitle, View.VISIBLE);
             face.setTextViewText(R.id.mhw_subtitle, line);
-            face.setTextColor(R.id.mhw_subtitle, notice != null ? theme.warning : theme.muted);
+            face.setTextColor(R.id.mhw_subtitle, noticeColor());
         }
         root.addView(contentId, face);
     }
@@ -705,7 +727,7 @@ final class Renderer {
             empty.setImageViewBitmap(R.id.mhw_image, Icons.bitmap(context, text("icon"), px(34)));
             empty.setInt(R.id.mhw_image, "setColorFilter", Theme.alpha(theme.muted, 0.45f));
             empty.setTextViewText(R.id.mhw_text, message);
-            empty.setTextColor(R.id.mhw_text, notice != null ? theme.warning : theme.muted);
+            empty.setTextColor(R.id.mhw_text, noticeColor());
             column.addView(R.id.mhw_container, empty);
         }
         root.addView(contentId, column);
@@ -788,7 +810,7 @@ final class Renderer {
             reading.setTextViewTextSize(R.id.mhw_value, TypedValue.COMPLEX_UNIT_DIP, layout.value);
             root.addView(contentId, reading);
             if (!detail.isEmpty()) {
-                RemoteViews line = line(detail, notice != null ? theme.warning : theme.muted, R.layout.mhw_text);
+                RemoteViews line = line(detail, noticeColor(), R.layout.mhw_text);
                 line.setInt(R.id.mhw_text, "setMaxLines", 2);
                 root.addView(contentId, line);
             }
@@ -810,20 +832,23 @@ final class Renderer {
         if (!detail.isEmpty()) {
             person.setViewVisibility(R.id.mhw_text, View.VISIBLE);
             person.setTextViewText(R.id.mhw_text, detail);
-            person.setTextColor(R.id.mhw_text, notice != null ? theme.warning : theme.muted);
+            person.setTextColor(R.id.mhw_text, noticeColor());
         }
         root.addView(contentId, person);
     }
 
     /** Several people: a line each, in two columns when that shows everyone; the header goes when the lines need its room. */
     private void people(RemoteViews root, JSONArray rows, float widthDp, float heightDp) {
-        PersonLayout.Grid grid = PersonLayout.grid(rows.length(), widthDp, heightDp);
+        boolean chips = hasChips(rows);
+        PersonLayout.Grid grid = PersonLayout.grid(rows.length(), widthDp, heightDp, chips);
+        float columnDp = (widthDp - 24 - (grid.columns - 1) * 12) / grid.columns;
+        int[] spacing = PersonLayout.spacing(grid, rows.length(), heightDp, chips);
         if (grid.header) {
             RemoteViews head = head(true);
             if (notice != null) {
                 head.setViewVisibility(R.id.mhw_subtitle, View.VISIBLE);
                 head.setTextViewText(R.id.mhw_subtitle, notice);
-                head.setTextColor(R.id.mhw_subtitle, theme.warning);
+                head.setTextColor(R.id.mhw_subtitle, noticeColor());
             }
             root.addView(contentId, head);
         }
@@ -832,17 +857,124 @@ final class Renderer {
         int named = rows.length() > cells ? cells - 1 : rows.length();
         int used = Math.min(cells, rows.length());
         for (int start = 0; start < used; start += grid.columns) {
-            RemoteViews line = new RemoteViews(context.getPackageName(), R.layout.mhw_people_line);
+            boolean stack = grid.level == PersonLayout.STACK;
+            RemoteViews line = new RemoteViews(context.getPackageName(), stack ? R.layout.mhw_people_line_stack : lineLayout(spacing[0]));
             for (int i = start; i < start + grid.columns; i++) {
-                RemoteViews cell = new RemoteViews(context.getPackageName(), R.layout.mhw_people_row);
-                if (i < named) personRow(cell, rows.optJSONObject(i), grid.brief);
-                else if (i < used) cell.setImageViewBitmap(R.id.mhw_face, pileBitmap(rows, named, 30, grid.brief ? 4 : 6));
+                RemoteViews cell = new RemoteViews(context.getPackageName(), stack ? R.layout.mhw_people_stack : R.layout.mhw_people_row);
+                if (i < named && chips) chipRow(cell, rows.optJSONObject(i), grid.level, columnDp, spacing[0], spacing[1]);
+                else if (i < named) personRow(cell, rows.optJSONObject(i), grid.brief);
+                else if (i < used) cell.setImageViewBitmap(R.id.mhw_face, pileBitmap(rows, named, 30, stack ? 2 : grid.brief ? 4 : 6));
                 if (i > start) cell.setViewPadding(R.id.mhw_row, px(12), 0, 0, 0);
                 line.addView(R.id.mhw_container, cell);
             }
             column.addView(R.id.mhw_container, line);
         }
         root.addView(contentId, column);
+    }
+
+    /** The line layout for a line `line` dp tall (one of PersonLayout's spacing steps). */
+    private static int lineLayout(int line) {
+        if (line >= 56) return R.layout.mhw_people_line_56;
+        if (line >= 48) return R.layout.mhw_people_line_48;
+        if (line >= 42) return R.layout.mhw_people_line_42;
+        return R.layout.mhw_people_line;
+    }
+
+    private static boolean hasChips(JSONArray rows) {
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row != null && !row.optString("chip", "").isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * A person with a chip: FULL shows the name, the detail under it and the chip at the end; NAMED the name
+     * with the chip under it and the detail beside the chip (or under it, on a tall line); BRIEF the face and the
+     * chip only. The detail is shown whole or not at all (PersonLayout.rowDetail).
+     */
+    private void chipRow(RemoteViews views, JSONObject row, int level, float columnDp, int line, int face) {
+        if (row == null) return;
+        String chip = row.optString("chip", "");
+        String tone = row.optString("tone", "neutral");
+        String detail = row.optString("detail", "");
+        String since = row.optString("since", "");
+        views.setContentDescription(R.id.mhw_row, row.optString("title") + ", " + chip + (detail.isEmpty() ? "" : ", " + detail)
+                + (since.isEmpty() ? "" : ", " + since));
+        if (level == PersonLayout.STACK) {
+            views.setImageViewBitmap(R.id.mhw_face, rowFace(row, 30));
+            if (!chip.isEmpty()) {
+                views.setViewVisibility(R.id.mhw_row_chip, View.VISIBLE);
+                views.setImageViewBitmap(R.id.mhw_row_chip, chipBitmap(chip, tone, columnDp));
+            }
+            return;
+        }
+        views.setImageViewBitmap(R.id.mhw_face, rowFace(row, face));
+        if (level == PersonLayout.BRIEF) {
+            views.setViewVisibility(R.id.mhw_row_title, View.GONE);
+            if (!chip.isEmpty()) {
+                views.setViewVisibility(R.id.mhw_row_chip_inline, View.VISIBLE);
+                views.setImageViewBitmap(R.id.mhw_row_chip_inline, chipBitmap(chip, tone, columnDp - face - 9));
+            }
+            return;
+        }
+        views.setTextViewText(R.id.mhw_row_title, row.optString("title"));
+        views.setTextColor(R.id.mhw_row_title, theme.text);
+        String shown = PersonLayout.rowDetail(detail, since, PersonLayout.detailRoom(level, columnDp, face, chip, line));
+        if (!shown.isEmpty()) {
+            int id = PersonLayout.detailUnder(level, line) ? R.id.mhw_row_detail_under : R.id.mhw_row_detail;
+            views.setViewVisibility(id, View.VISIBLE);
+            views.setTextViewText(id, shown);
+            views.setTextColor(id, theme.muted);
+        }
+        if (chip.isEmpty()) return;
+        if (level == PersonLayout.NAMED) {
+            views.setViewVisibility(R.id.mhw_row_chip_inline, View.VISIBLE);
+            views.setImageViewBitmap(R.id.mhw_row_chip_inline, chipBitmap(chip, tone, columnDp - face - 9));
+        } else {
+            views.setViewVisibility(R.id.mhw_row_chip, View.VISIBLE);
+            views.setImageViewBitmap(R.id.mhw_row_chip, chipBitmap(chip, tone, Math.max(40, (columnDp - face - 9 - 8) * 0.5f)));
+        }
+    }
+
+    /**
+     * A small pill with the text in the tone on a faint wash of it, at most `maxDp` wide (the text is cut with
+     * an ellipsis). Unknown states get an outline only; "off" uses the muted text colour so it still reads.
+     */
+    /** How much of the tone a chip label keeps; the rest is the text colour (as in the React chip). */
+    private static final float CHIP_TEXT_TONE = 0.55f;
+
+    private Bitmap chipBitmap(String label, String tone, float maxDp) {
+        boolean unknown = "unavailable".equals(tone);
+        int color = "off".equals(tone) ? theme.muted : theme.tone(tone);
+        android.text.TextPaint paint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        paint.setTextSize(11 * context.getResources().getDisplayMetrics().scaledDensity);
+        float pad = 7 * density;
+        float height = Math.max(18 * density, paint.getFontSpacing() + 4 * density);
+        String text = android.text.TextUtils.ellipsize(label, paint, Math.max(8 * density, maxDp * density - pad * 2), android.text.TextUtils.TruncateAt.END).toString();
+        int width = Math.max(1, Math.round(paint.measureText(text) + pad * 2));
+        Bitmap bitmap = Bitmap.createBitmap(width, Math.round(height), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RectF box = new RectF(0, 0, width, height);
+        float radius = height / 2;
+        if (unknown) {
+            float line = Math.max(1, density);
+            fill.setStyle(Paint.Style.STROKE);
+            fill.setStrokeWidth(line);
+            fill.setColor(Theme.alpha(color, 0.7f));
+            box.inset(line / 2, line / 2);
+            canvas.drawRoundRect(box, radius, radius, fill);
+        } else {
+            fill.setColor(Theme.alpha(color, 0.2f));
+            canvas.drawRoundRect(box, radius, radius, fill);
+        }
+        // The label: the tone mixed toward the text colour, so it keeps its contrast on the wash.
+        paint.setColor(Theme.mix(color, theme.text, CHIP_TEXT_TONE));
+        Paint.FontMetrics metrics = paint.getFontMetrics();
+        canvas.drawText(text, pad, height / 2 - (metrics.ascent + metrics.descent) / 2, paint);
+        return bitmap;
     }
 
     private void personRow(RemoteViews views, JSONObject row, boolean brief) {
@@ -942,7 +1074,7 @@ final class Renderer {
         views.setTextColor(R.id.mhw_text, RichText.color(theme, rich.optString("color", "")));
         views.setInt(R.id.mhw_text, "setGravity", horizontal | vertical);
         root.addView(contentId, views);
-        if (notice != null) root.addView(contentId, line(notice, theme.warning, R.layout.mhw_text));
+        if (notice != null) root.addView(contentId, line(notice, noticeColor(), R.layout.mhw_text));
     }
 
     /** The question, the answer in the lines that fit, and when it was asked. */
@@ -954,7 +1086,7 @@ final class Renderer {
         RemoteViews text = line(value, theme.text, R.layout.mhw_answer);
         text.setInt(R.id.mhw_text, "setMaxLines", Math.max(2, (int) Math.floor((heightDp - 24 - 38 - 6 - (detail.isEmpty() ? 0 : 18)) / 19)));
         root.addView(contentId, text);
-        if (!detail.isEmpty()) root.addView(contentId, line(detail, notice != null ? theme.warning : theme.muted, R.layout.mhw_text));
+        if (!detail.isEmpty()) root.addView(contentId, line(detail, noticeColor(), R.layout.mhw_text));
     }
 
     private void picture(RemoteViews root, float widthDp, float heightDp) {
@@ -1020,7 +1152,7 @@ final class Renderer {
         media.addView(R.id.mhw_media_text, name);
         String detail = detailText();
         boolean showDetail = !detail.isEmpty() && size != Sizing.SizeClass.SHORT;
-        if (showDetail) media.addView(R.id.mhw_media_text, line(detail, notice != null ? theme.warning : muted, R.layout.mhw_text));
+        if (showDetail) media.addView(R.id.mhw_media_text, line(detail, (notice != null && noticeWarns ? theme.warning : muted), R.layout.mhw_text));
         if (!row && !narrow) addProgress(media, R.id.mhw_media_text, widthDp - side - 12);
         if (size == Sizing.SizeClass.WIDE) {
             media.addView(R.id.mhw_media_text, spacer());

@@ -14,11 +14,8 @@
   padding: var(--mhw-pad, 12px);
   overflow: hidden;
   border-radius: var(--mh-radius-xl, 22px);
-  --mhw-glow-strength: 9%;
-  background:
-    linear-gradient(rgb(255 255 255 / 0.05), transparent 45%),
-    radial-gradient(130% 110% at 12% 4%, color-mix(in srgb, var(--mhw-glow, var(--mhw-tone)) var(--mhw-glow-strength), transparent), transparent 70%),
-    var(--mh-surface-solid, var(--mh-surface, #1b2130));
+  /* Flat, as the home screen draws it (a tinted shape): no glow, no sheen. */
+  background: var(--mh-surface-solid, var(--mh-surface, #1b2130));
   color: var(--mh-text, #f2f4f8);
   font-family: var(--mh-font-sans, system-ui, sans-serif);
   border: 1px solid rgb(255 255 255 / 0.08);
@@ -33,10 +30,6 @@
 .mhw[role='button']:focus-visible {
   outline: var(--mh-focus-width, 2px) solid var(--mh-focus, #b3ceff);
   outline-offset: 2px;
-}
-
-.mhw-active {
-  --mhw-glow-strength: 28%;
 }
 
 .mhw-empty {
@@ -698,6 +691,7 @@
 }
 
 .mhw-people-row .mhw-row-title {
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -709,6 +703,63 @@
 .mhw-people-row .mhw-row-value {
   font-weight: 600;
   color: var(--mh-text, #f2f4f8);
+}
+
+.mhw-people-row .mhw-row-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.mhw-people-row .mhw-row-line .mhw-row-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mhw-chip {
+  flex: none;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* The tone mixed toward the text colour, so the label keeps its contrast on the wash (4.5:1 in the bundled themes). */
+  color: color-mix(in srgb, var(--mhw-tone) 55%, var(--mh-text, #1d2433));
+  background: color-mix(in srgb, var(--mhw-tone) 20%, transparent);
+}
+
+.mhw-people-row > .mhw-chip {
+  max-width: 50%;
+}
+
+.mhw-people-row.mhw-people-stack {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: 50px;
+}
+
+.mhw-people-row.mhw-people-stack > .mhw-chip {
+  max-width: 100%;
+}
+
+/* Away reads in the muted text colour; unknown is an outline only. */
+.mhw-chip.mhw-tone-off {
+  --mhw-tone: var(--mh-text-muted, #8a93a6);
+}
+
+.mhw-chip.mhw-tone-unavailable {
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mhw-tone) 70%, transparent);
 }
 
 /* Forecast */

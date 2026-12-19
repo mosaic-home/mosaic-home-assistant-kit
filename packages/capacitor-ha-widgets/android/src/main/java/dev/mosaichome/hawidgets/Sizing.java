@@ -151,6 +151,8 @@ final class Sizing {
         String value = "";
         String unit = "";
         boolean detail;
+        /** Lines under the detail line (a Template widget's second and third line). */
+        int extra;
         boolean progress;
         int controls;
         boolean toggle;
@@ -168,12 +170,18 @@ final class Sizing {
         final int head;
         /** A thin bar under a one-row cell's row. */
         final boolean bar;
+        /** How many of the lines under the detail line show. */
+        final int extra;
 
         Tile(int value, int controls, int lines, boolean toggle) {
             this(value, controls, lines, toggle, false, 1, false);
         }
 
         Tile(int value, int controls, int lines, boolean toggle, boolean inline, int head, boolean bar) {
+            this(value, controls, lines, toggle, inline, head, bar, 0);
+        }
+
+        Tile(int value, int controls, int lines, boolean toggle, boolean inline, int head, boolean bar, int extra) {
             this.value = value;
             this.controls = controls;
             this.lines = lines;
@@ -181,6 +189,7 @@ final class Sizing {
             this.inline = inline;
             this.head = head;
             this.bar = bar;
+            this.extra = extra;
         }
     }
 
@@ -234,6 +243,13 @@ final class Sizing {
         int fit = Math.max(buttonsFit(parts.controls, innerW), buttonsFit(parts.controls, innerW, BUTTON_MIN));
         Header head = header(widthDp, heightDp, parts.title, parts.subtitle, parts.toggle);
         double max = size == SizeClass.LARGE ? 57 : 45;
+        // Lines under the detail line (no buttons beside them): as many as leave the big text readable.
+        if (parts.detail && parts.extra > 0 && fit == 0) {
+            for (int extra = parts.extra; extra > 0; extra--) {
+                Tile withLines = card(parts, words, innerW, innerH, head, max, 0, extra);
+                if (withLines.value >= EXTRA_KEEPS) return withLines;
+            }
+        }
         Tile full = card(parts, words, innerW, innerH, head, max, fit);
         // The state comes first: buttons that would shrink it below 18 dp do not go under it.
         if (fit > 0 && full.value < 18) {
@@ -272,14 +288,21 @@ final class Sizing {
     }
 
     private static Tile card(Parts parts, String[] words, double innerW, double innerH, Header head, double max, int controls) {
-        double roomH = innerH - head.height - GAP - (parts.detail ? 18 : 0) - (parts.progress ? 14 : 0) - (controls > 0 ? BUTTON + GAP + 4 : 0);
+        return card(parts, words, innerW, innerH, head, max, controls, 0);
+    }
+
+    /** Lines under the detail line show only while the big text keeps at least this size. */
+    private static final int EXTRA_KEEPS = 28;
+
+    private static Tile card(Parts parts, String[] words, double innerW, double innerH, Header head, double max, int controls, int extra) {
+        double roomH = innerH - head.height - GAP - (parts.detail ? 18 : 0) - extra * 18 - (parts.progress ? 14 : 0) - (controls > 0 ? BUTTON + GAP + 4 : 0);
         int one = valueSize(parts.value, parts.unit, innerW, roomH, max);
         // Words that would come out small on one line take two, each as large as the longest word allows.
         if (one < 24 && words.length > 1 && parts.unit.isEmpty()) {
             int two = valueSize(longest(words), "", innerW, roomH / 2, Math.min(max, 28));
-            if (two > one) return new Tile(two, controls, 2, parts.toggle, false, head.lines, false);
+            if (two > one) return new Tile(two, controls, 2, parts.toggle, false, head.lines, false, extra);
         }
-        return new Tile(one, controls, 1, parts.toggle, false, head.lines, false);
+        return new Tile(one, controls, 1, parts.toggle, false, head.lines, false, extra);
     }
 
     /** Rows of a list that fit under the header (and above its buttons), and how many a "+n more" line stands for. */

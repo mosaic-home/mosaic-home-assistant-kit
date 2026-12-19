@@ -74,11 +74,20 @@ public final class WidgetStore {
     }
 
     public static void setView(Context context, int widgetId, JSONObject view) {
-        prefs(context).edit().putString("v." + widgetId, view.toString()).putLong("t." + widgetId, System.currentTimeMillis()).apply();
+        prefs(context).edit().putString("v." + widgetId, view.toString()).putLong("t." + widgetId, System.currentTimeMillis()).remove("f." + widgetId).apply();
     }
 
     public static long viewTime(Context context, int widgetId) {
         return prefs(context).getLong("t." + widgetId, 0);
+    }
+
+    /** Whether the last refresh failed (the view kept is older than it); cleared by the next view drawn. */
+    public static boolean failed(Context context, int widgetId) {
+        return prefs(context).getLong("f." + widgetId, 0) > 0;
+    }
+
+    public static void setFailed(Context context, int widgetId) {
+        prefs(context).edit().putLong("f." + widgetId, System.currentTimeMillis()).apply();
     }
 
     /** The assistant's last answer for an Ask widget: {text, at, failed}. */
@@ -91,7 +100,7 @@ public final class WidgetStore {
     }
 
     public static void remove(Context context, int widgetId) {
-        prefs(context).edit().remove("w." + widgetId).remove("v." + widgetId).remove("t." + widgetId).remove("a." + widgetId).remove("n." + widgetId).apply();
+        prefs(context).edit().remove("w." + widgetId).remove("v." + widgetId).remove("t." + widgetId).remove("a." + widgetId).remove("n." + widgetId).remove("f." + widgetId).apply();
         Pictures.forget(context, widgetId);
     }
 

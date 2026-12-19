@@ -11,9 +11,8 @@ import {
   toNumber,
   whenText,
 } from '../format.ts';
-import { textBlocks } from '../markdown.ts';
-import type { Answer, EntityState, Need, TemplateResult, WidgetConfig, WidgetData, WidgetType } from '../types.ts';
-import type { Day, RichText, Row, Series, Tone } from '../view.ts';
+import type { Answer, EntityState, WidgetData, WidgetType } from '../types.ts';
+import type { Day, Row, Series } from '../view.ts';
 import { baseView, option, service, stateNeeds, tapAction, tapOption, withEntity } from './common.ts';
 import { entityRow, valueOf } from './controls.ts';
 import { initialsOf } from './location.ts';
@@ -154,29 +153,6 @@ function forecastOf(response: unknown, entityId: string): ForecastEntry[] {
   return Array.isArray(forecast) ? (forecast as ForecastEntry[]) : [];
 }
 
-const SKY: Record<string, string> = {
-  sunny: '#ffc857',
-  'clear-night': '#7d8cff',
-  partlycloudy: '#ffd98a',
-  cloudy: '#9fb0c8',
-  fog: '#b8c2cc',
-  rainy: '#4fa8f7',
-  pouring: '#3d7fe0',
-  'lightning-rainy': '#a083ff',
-  lightning: '#b388ff',
-  snowy: '#d6ecff',
-  'snowy-rainy': '#a9d4f5',
-  hail: '#c5d8ea',
-  windy: '#8fd3c7',
-  'windy-variant': '#8fd3c7',
-  exceptional: '#ff8a65',
-};
-
-/** The colour of the sky for a weather condition, for the widget's glow. */
-export function skyColour(condition: string): string {
-  return SKY[condition] ?? '#9fb0c8';
-}
-
 export const weather: WidgetType = {
   id: 'weather',
   name: 'Weather',
@@ -232,7 +208,6 @@ export const weather: WidgetType = {
         });
       return {
         ...view,
-        glow: skyColour(state.state),
         subtitle: stateText(state),
         value: temperatureText(temperature, unit, context.locale),
         ...(humidity !== null ? { detail: `Humidity ${percentText(humidity / 100, context.locale)}` } : {}),
@@ -621,144 +596,3 @@ export const openings: WidgetType = {
     };
   },
 };
-
-/** Tones a template's colour can name, besides "#rrggbb". */
-const TEXT_TONES: readonly Tone[] = ['accent', 'on', 'off', 'heat', 'cool', 'success', 'warning', 'danger', 'info', 'neutral'];
-
-/** A colour from a choice or a colour rule's result: a tone name, "#rgb"/"#rrggbb", or nothing usable. */
-export function textColor(value: string): Tone | string | undefined {
-  const v = value.trim().toLowerCase();
-  if ((TEXT_TONES as readonly string[]).includes(v)) return v;
-  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/.exec(v);
-  if (!hex) return undefined;
-  const h = hex[1]!;
-  return `#${h.length === 3 ? [...h].map((c) => c + c).join('') : h}`;
-}
-
-const templateOf = (config: WidgetConfig): string => option(config, 'template', '');
-const colorRuleOf = (config: WidgetConfig): string => option(config, 'colorRule', '').trim();
-
-export const template: WidgetType = {
-  id: 'template',
-  name: 'Template',
-  description: 'Your own text from a Home Assistant template, with Markdown, alignment and colour',
-  icon: 'code-braces',
-  entities: { domains: [], count: 'none', label: '' },
-  size: { width: 2, height: 2 },
-  minSize: { width: 1, height: 1 },
-  resizable: true,
-  options: [
-    { id: 'template', label: 'Template', kind: 'text', default: '', placeholder: "{{ states('sensor.outside_temperature') }} °C", multiline: true, format: 'jinja' },
-    { id: 'markdown', label: 'Markdown', kind: 'boolean', default: true },
-    {
-      id: 'align',
-      label: 'Align',
-      kind: 'choice',
-      default: 'start',
-      choices: [
-        { value: 'start', label: 'Left' },
-        { value: 'center', label: 'Centre' },
-        { value: 'end', label: 'Right' },
-      ],
-    },
-    {
-      id: 'valign',
-      label: 'Position',
-      kind: 'choice',
-      default: 'top',
-      choices: [
-        { value: 'top', label: 'Top' },
-        { value: 'middle', label: 'Middle' },
-        { value: 'bottom', label: 'Bottom' },
-      ],
-    },
-    {
-      id: 'size',
-      label: 'Size',
-      kind: 'choice',
-      default: 'auto',
-      choices: [
-        { value: 'auto', label: 'Fit' },
-        { value: 's', label: 'Small' },
-        { value: 'm', label: 'Medium' },
-        { value: 'l', label: 'Large' },
-        { value: 'xl', label: 'Extra large' },
-      ],
-    },
-    {
-      id: 'color',
-      label: 'Colour',
-      kind: 'choice',
-      default: 'text',
-      choices: [
-        { value: 'text', label: 'Text' },
-        { value: 'accent', label: 'Accent' },
-        { value: 'success', label: 'Green' },
-        { value: 'warning', label: 'Amber' },
-        { value: 'danger', label: 'Red' },
-        { value: 'info', label: 'Blue' },
-        { value: 'heat', label: 'Orange' },
-        { value: 'cool', label: 'Sky' },
-        { value: 'custom', label: 'Custom' },
-      ],
-    },
-    { id: 'customColor', label: 'Custom colour', kind: 'text', default: '#ffffff', format: 'color', when: { option: 'color', value: 'custom' } },
-    {
-      id: 'colorRule',
-      label: 'Colour rule',
-      kind: 'text',
-      default: '',
-      placeholder: "{{ 'danger' if states('sensor.outside_temperature') | float(0) > 25 else 'success' }}",
-      multiline: true,
-      format: 'jinja',
-      help: 'A colour name or #rrggbb; empty uses Colour',
-    },
-    {
-      id: 'tap',
-      label: 'Tapping the widget',
-      kind: 'choice',
-      default: 'refresh',
-      choices: [
-        { value: 'refresh', label: 'Updates the widget' },
-        { value: 'app', label: 'Opens the app' },
-      ],
-    },
-  ],
-  needs: (config) => {
-    const needs: Need[] = [];
-    if (templateOf(config).trim()) needs.push({ kind: 'template', id: 'text', template: templateOf(config) });
-    if (colorRuleOf(config)) needs.push({ kind: 'template', id: 'color', template: colorRuleOf(config) });
-    return needs;
-  },
-  build: (config, data) => {
-    const base = {
-      type: 'template',
-      layout: 'text' as const,
-      title: config.name ?? '',
-      icon: 'code-braces',
-      controls: [],
-      tap: option<string>(config, 'tap', 'refresh') === 'app' ? ({ kind: 'open-app' } as const) : ({ kind: 'refresh' } as const),
-    };
-    if (!templateOf(config).trim()) return { ...base, status: 'missing', tone: 'neutral', tap: { kind: 'open-app' }, message: 'Write a template' };
-    const result = data.responses?.text as TemplateResult | undefined;
-    if (!result) return { ...base, status: 'unavailable', tone: 'unavailable', message: "Can't reach Home Assistant" };
-    const look = (blocks: RichText['blocks'], color: RichText['color']): RichText => ({
-      blocks,
-      align: pick(option(config, 'align', 'start'), ['start', 'center', 'end'] as const),
-      valign: pick(option(config, 'valign', 'top'), ['top', 'middle', 'bottom'] as const),
-      size: pick(option(config, 'size', 'auto'), ['auto', 's', 'm', 'l', 'xl'] as const),
-      ...(color ? { color } : {}),
-    });
-    if ('error' in result) {
-      return { ...base, status: 'ok', tone: 'warning', text: look(textBlocks(result.error, false), 'warning'), message: result.error };
-    }
-    const rule = data.responses?.color as TemplateResult | undefined;
-    const chosen = option<string>(config, 'color', 'text');
-    const color = (rule && 'text' in rule ? textColor(rule.text) : undefined) ?? (chosen === 'custom' ? textColor(option(config, 'customColor', '')) : chosen === 'text' ? undefined : textColor(chosen));
-    return { ...base, status: 'ok', tone: typeof color === 'string' && !color.startsWith('#') ? (color as Tone) : 'neutral', text: look(textBlocks(result.text, option(config, 'markdown', true)), color) };
-  },
-};
-
-function pick<T extends string>(value: string, allowed: readonly T[]): T {
-  return (allowed as readonly string[]).includes(value) ? (value as T) : allowed[0]!;
-}

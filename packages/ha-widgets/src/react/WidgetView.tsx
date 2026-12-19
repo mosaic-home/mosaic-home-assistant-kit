@@ -69,12 +69,6 @@ function Chart({ series }: { series: Series }) {
   );
 }
 
-/** Whether a view's state is one to glow about (on, heating, playing…) rather than resting. */
-function isActive(view: View): boolean {
-  if (view.status !== 'ok') return false;
-  return Boolean(view.glow) || !['off', 'unavailable', 'neutral'].includes(view.tone);
-}
-
 /** A 270° dial: the track, the arc to the value, a knob, and a mark for the second value. */
 function Dial({ gauge }: { gauge: Gauge }) {
   const span = gauge.max - gauge.min || 1;
@@ -248,7 +242,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
   const value = countdown ?? view.value;
   const tap = (action: Action | undefined) => (action && onAction ? () => onAction(action) : undefined);
   const pictureUrl = view.picture && picture ? picture(view.picture) : null;
-  const style = { width: `${W}px`, height: `${H}px`, '--mhw-pad': `${pad}px`, ...(view.glow ? { '--mhw-glow': view.glow } : {}) } as CSSProperties;
+  const style = { width: `${W}px`, height: `${H}px`, '--mhw-pad': `${pad}px`, ...(view.color ? { '--mhw-tone': view.color } : {}) } as CSSProperties;
   const people = view.layout === 'list' && view.rows?.some((row) => row.initials) ? view.rows : null;
   const on = view.status === 'ok' && Boolean(view.toggle?.on);
   const classes = [
@@ -256,7 +250,6 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
     `mhw-${cls}`,
     `mhw-layout-${view.layout}`,
     `mhw-tone-${view.tone}`,
-    isActive(view) ? 'mhw-active' : '',
     view.status !== 'ok' ? 'mhw-dim' : '',
     view.avatar || people ? 'mhw-has-faces' : '',
     className ?? '',
@@ -350,6 +343,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
     value: bigText ?? '',
     unit: view.unit ?? '',
     detail: Boolean(detailLine),
+    extra: Math.max(0, (view.lines?.length ?? 0) - 1),
     progress: view.progress !== undefined,
     controls: view.controls.length,
     toggle: Boolean(view.toggle),
@@ -416,7 +410,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
         {plan.toggle ? toggle : null}
       </>
     );
-  } else if (cls === 'wide' && view.layout !== 'media' && view.layout !== 'picture') {
+  } else if (cls === 'wide' && view.layout !== 'media' && view.layout !== 'picture' && !people?.some((row) => row.chip)) {
     // One line: the value under the name, the buttons and the switch at the end.
     const line = view.layout === 'button' ? view.subtitle : view.layout === 'list' ? (reading ?? view.message) : (reading ?? view.detail ?? view.subtitle);
     body = (
@@ -593,6 +587,11 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
         {plan.inline ? null : (
           <>
             {detailLine && detailLine !== bigText ? <div className="mhw-detail">{detailLine}</div> : null}
+            {(view.lines ?? []).slice(1, 1 + plan.extra).map((line, i) => (
+              <div key={i} className="mhw-detail">
+                {line}
+              </div>
+            ))}
             {progress}
             {controls(view.controls.slice(0, plan.controls))}
           </>
@@ -643,7 +642,8 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
       room = Math.min(room, innerW * 0.45);
       extra = <Chart series={view.series} />;
     }
-    const text = list ? (view.value ?? view.message ?? '') : (value ?? '');
+    // Unavailable or missing without a value: the reason takes the value's place, as on taller tiles.
+    const text = list ? (view.value ?? view.message ?? '') : (bigText ?? '');
     const px = valueSize(text, list ? '' : (view.unit ?? ''), room, innerH - 34 - 4, list ? 20 : 28);
     return (
       <>
@@ -659,7 +659,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
               </span>
             </div>
           ) : (
-            big(px)
+            big(px, text)
           )}
           {extra}
           {controls(shown, true)}

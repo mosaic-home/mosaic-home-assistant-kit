@@ -127,7 +127,7 @@ public class ActionReceiver extends BroadcastReceiver {
             JSONObject options = widget == null || widget.optJSONObject("config") == null ? null : widget.optJSONObject("config").optJSONObject("options");
             String agent = options == null ? null : options.optString("agent", null);
             HaRest.Session session = connect(context);
-            JSONObject result = HaRest.converse(session.baseUrl, session.token, text, agent, null, null);
+            JSONObject result = HaRest.converse(session, text, agent, null, null);
             JSONObject response = result.optJSONObject("response");
             JSONObject speech = response == null ? null : response.optJSONObject("speech");
             JSONObject plain = speech == null ? null : speech.optJSONObject("plain");

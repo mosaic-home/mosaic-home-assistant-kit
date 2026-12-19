@@ -217,11 +217,11 @@ describe('location: layout', () => {
   });
 
   it('keeps the header while everyone fits, then uses two columns, then drops it', () => {
-    expect(peopleGrid(2, 148, 140)).toEqual({ columns: 1, lines: 2, header: true, brief: true });
-    expect(peopleGrid(3, 148, 140)).toEqual({ columns: 1, lines: 3, header: false, brief: true });
-    expect(peopleGrid(2, 296, 140)).toEqual({ columns: 1, lines: 2, header: true, brief: false });
-    expect(peopleGrid(4, 296, 140)).toEqual({ columns: 2, lines: 2, header: true, brief: true });
-    expect(peopleGrid(8, 296, 140)).toEqual({ columns: 2, lines: 3, header: false, brief: true });
+    expect(peopleGrid(2, 148, 140)).toEqual({ columns: 1, lines: 2, header: true, brief: true, level: 'brief' });
+    expect(peopleGrid(3, 148, 140)).toEqual({ columns: 1, lines: 3, header: false, brief: true, level: 'brief' });
+    expect(peopleGrid(2, 296, 140)).toEqual({ columns: 1, lines: 2, header: true, brief: false, level: 'full' });
+    expect(peopleGrid(4, 296, 140)).toEqual({ columns: 2, lines: 2, header: true, brief: true, level: 'brief' });
+    expect(peopleGrid(8, 296, 140)).toEqual({ columns: 2, lines: 3, header: false, brief: true, level: 'brief' });
   });
 
   it('counts the faces a pile has no room for', () => {

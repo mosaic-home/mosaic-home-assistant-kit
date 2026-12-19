@@ -3,7 +3,8 @@ import type { Need, OptionValue, WidgetConfig, WidgetContext, WidgetData, Widget
 import type { View } from './view.ts';
 import { alarm, button, cover, entity, fan, light, lock, media, numberControl, select, thermostat, timer, toggle, vacuum } from './widgets/controls.ts';
 import { location } from './widgets/location.ts';
-import { assist, batteries, calendar, camera, graph, group, lightsOn, openings, people, sensor, template, todo, weather } from './widgets/values.ts';
+import { assist, batteries, calendar, camera, graph, group, lightsOn, openings, people, sensor, todo, weather } from './widgets/values.ts';
+import { template } from './widgets/template.ts';
 
 /** Every widget type, in the order a gallery shows them. */
 export const WIDGET_TYPES: readonly WidgetType[] = [

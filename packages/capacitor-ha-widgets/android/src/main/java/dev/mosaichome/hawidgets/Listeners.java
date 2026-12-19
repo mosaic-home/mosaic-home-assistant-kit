@@ -28,13 +28,20 @@ final class Listeners {
         final String template;
         /** Entity ids in a service need's data (`entity_id`): a forecast's weather entity, a calendar. */
         final List<String> dataEntities;
+        /** What Home Assistant said a template reads, when the widget kept it; null to read the template's text. */
+        final Listens listened;
 
         Need(String kind, String entityId, String domain, String template, List<String> dataEntities) {
+            this(kind, entityId, domain, template, dataEntities, null);
+        }
+
+        Need(String kind, String entityId, String domain, String template, List<String> dataEntities, Listens listened) {
             this.kind = kind == null ? "" : kind;
             this.entityId = entityId;
             this.domain = domain;
             this.template = template;
             this.dataEntities = dataEntities == null ? Collections.emptyList() : dataEntities;
+            this.listened = listened;
         }
     }
 
@@ -93,7 +100,14 @@ final class Listeners {
                     entities.addAll(need.dataEntities);
                     break;
                 case "template":
-                    if (need.template != null) all |= readTemplate(need.template, entities, domains);
+                    if (need.listened != null) {
+                        // Home Assistant's own account of what the template read beats reading its text.
+                        entities.addAll(need.listened.entities);
+                        domains.addAll(need.listened.domains);
+                        all |= need.listened.all;
+                    } else if (need.template != null) {
+                        all |= readTemplate(need.template, entities, domains);
+                    }
                     break;
                 default:
                     break;

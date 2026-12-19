@@ -236,3 +236,179 @@ list|220|7|true|1|6
 list|336|9|false|5|4
 list|336|3|true|3|0
 list|160|4|false|1|3
+# people|count|width|height|chips|columns|lines|header|level (personLayout.ts peopleGrid and PersonLayout.grid)
+people|1|276|80|true|1|1|false|full
+people|1|130|102|true|1|1|true|brief
+people|1|276|102|true|1|1|true|full
+people|1|181|160|true|1|2|true|named
+people|1|280|160|true|1|2|true|full
+people|1|378|160|true|1|2|true|full
+people|1|181|336|true|1|7|true|named
+people|1|276|220|true|1|4|true|full
+people|1|378|336|true|1|7|true|full
+people|1|500|120|true|1|1|true|full
+people|1|560|240|true|1|4|true|full
+people|1|120|70|true|1|1|false|brief
+people|4|276|80|true|4|1|false|stack
+people|4|276|80|false|2|1|false|brief
+people|4|130|102|true|1|2|false|brief
+people|4|130|102|false|1|2|false|brief
+people|4|276|102|true|2|2|false|named
+people|4|276|102|false|2|2|false|brief
+people|4|181|160|true|2|2|false|stack
+people|4|181|160|false|1|3|false|brief
+people|4|280|160|true|2|2|true|named
+people|4|280|160|false|2|2|true|brief
+people|4|378|160|true|2|2|true|named
+people|4|378|160|false|2|2|true|brief
+people|4|181|336|true|1|7|true|named
+people|4|181|336|false|1|7|true|brief
+people|4|276|220|true|1|4|true|full
+people|4|276|220|false|1|4|true|full
+people|4|378|336|true|1|7|true|full
+people|4|378|336|false|1|7|true|full
+people|4|500|120|true|2|2|false|full
+people|4|500|120|false|2|2|false|full
+people|4|560|240|true|1|4|true|full
+people|4|560|240|false|1|4|true|full
+people|4|120|70|true|1|1|false|brief
+people|4|120|70|false|1|1|false|brief
+people|7|276|80|true|4|1|false|stack
+people|7|130|102|true|1|2|false|brief
+people|7|276|102|true|2|2|false|named
+people|7|181|160|true|2|2|false|stack
+people|7|280|160|true|4|2|false|stack
+people|7|378|160|true|3|3|false|brief
+people|7|181|336|true|1|7|true|named
+people|7|276|220|true|2|4|true|named
+people|7|378|336|true|1|7|true|full
+people|7|500|120|true|4|2|false|brief
+people|7|560|240|true|2|4|true|full
+people|7|120|70|true|1|1|false|brief
+# extra|width|height|value|unit|progress|lines under the detail|value size|lines shown (tilePlan / Sizing.tile)
+extra|181|160|29.0|kWh|true|2|24|0
+extra|181|160|3|open|false|2|36|0
+extra|181|160|2||false|1|36|0
+extra|181|160|18:42||true|2|24|0
+extra|184|164|29.0|kWh|true|2|28|0
+extra|184|164|3|open|false|2|36|0
+extra|184|164|2||false|1|36|0
+extra|184|164|18:42||true|2|28|0
+extra|130|220|29.0|kWh|true|2|36|2
+extra|130|220|3|open|false|2|45|2
+extra|130|220|2||false|1|45|1
+extra|130|220|18:42||true|2|45|2
+extra|181|336|29.0|kWh|true|2|57|2
+extra|181|336|3|open|false|2|57|2
+extra|181|336|2||false|1|57|1
+extra|181|336|18:42||true|2|57|2
+extra|276|220|29.0|kWh|true|2|57|2
+extra|276|220|3|open|false|2|57|2
+extra|276|220|2||false|1|57|1
+extra|276|220|18:42||true|2|57|2
+extra|378|336|29.0|kWh|true|2|57|2
+extra|378|336|3|open|false|2|57|2
+extra|378|336|2||false|1|57|1
+extra|378|336|18:42||true|2|57|2
+extra|280|336|29.0|kWh|true|2|57|2
+extra|280|336|3|open|false|2|57|2
+extra|280|336|2||false|1|57|1
+extra|280|336|18:42||true|2|57|2
+# spacing|people|width|height|line height|face (peopleSpacing / PersonLayout.spacing, lines with chips)
+spacing|1|184|164|56|42
+spacing|2|184|164|48|34
+spacing|3|184|164|42|32
+spacing|4|184|164|52|30
+spacing|6|184|164|52|30
+spacing|9|184|164|52|30
+spacing|1|280|164|56|42
+spacing|2|280|164|48|34
+spacing|3|280|164|42|32
+spacing|4|280|164|48|34
+spacing|6|280|164|42|32
+spacing|9|280|164|52|30
+spacing|1|376|164|56|42
+spacing|2|376|164|48|34
+spacing|3|376|164|42|32
+spacing|4|376|164|48|34
+spacing|6|376|164|42|32
+spacing|9|376|164|42|32
+spacing|1|184|336|56|42
+spacing|2|184|336|56|42
+spacing|3|184|336|56|42
+spacing|4|184|336|56|42
+spacing|6|184|336|42|32
+spacing|9|184|336|52|30
+spacing|1|280|336|56|42
+spacing|2|280|336|56|42
+spacing|3|280|336|56|42
+spacing|4|280|336|56|42
+spacing|6|280|336|42|32
+spacing|9|280|336|48|34
+spacing|1|376|336|56|42
+spacing|2|376|336|56|42
+spacing|3|376|336|56|42
+spacing|4|376|336|56|42
+spacing|6|376|336|42|32
+spacing|9|376|336|48|34
+spacing|1|130|220|56|42
+spacing|2|130|220|56|42
+spacing|3|130|220|48|34
+spacing|4|130|220|36|30
+spacing|6|130|220|36|30
+spacing|9|130|220|36|30
+spacing|1|276|220|56|42
+spacing|2|276|220|56|42
+spacing|3|276|220|48|34
+spacing|4|276|220|36|30
+spacing|6|276|220|48|34
+spacing|9|276|220|36|30
+spacing|1|181|160|56|42
+spacing|2|181|160|42|32
+spacing|3|181|160|42|32
+spacing|4|181|160|52|30
+spacing|6|181|160|52|30
+spacing|9|181|160|52|30
+spacing|1|378|336|56|42
+spacing|2|378|336|56|42
+spacing|3|378|336|56|42
+spacing|4|378|336|56|42
+spacing|6|378|336|42|32
+spacing|9|378|336|48|34
+# detail|level|column|face|chip|line height|detail|since|shown (rowDetail with detailRoom; whole or nothing)
+detail|named|122|30|Home|36||since 18:42|
+detail|named|122|30|Away|36|3.9 km|since Sun 7:05|
+detail|named|122|30|Unknown|36||since 30 Mar|
+detail|named|122|30|Work|36|12.5 km|since 9:00|
+detail|named|160|42|Home|56||since 18:42|since 18:42
+detail|named|160|42|Away|56|3.9 km|since Sun 7:05|3.9 km
+detail|named|160|42|Unknown|56||since 30 Mar|since 30 Mar
+detail|named|160|42|Work|56|12.5 km|since 9:00|12.5 km
+detail|named|160|34|Home|42||since 18:42|
+detail|named|160|34|Away|42|3.9 km|since Sun 7:05|3.9 km
+detail|named|160|34|Unknown|42||since 30 Mar|
+detail|named|160|34|Work|42|12.5 km|since 9:00|12.5 km
+detail|named|122|32|Home|42||since 18:42|
+detail|named|122|32|Away|42|3.9 km|since Sun 7:05|
+detail|named|122|32|Unknown|42||since 30 Mar|
+detail|named|122|32|Work|42|12.5 km|since 9:00|
+detail|full|176|32|Home|42||since 18:42|since 18:42
+detail|full|176|32|Away|42|3.9 km|since Sun 7:05|3.9 km
+detail|full|176|32|Unknown|42||since 30 Mar|
+detail|full|176|32|Work|42|12.5 km|since 9:00|12.5 km
+detail|full|232|42|Home|56||since 18:42|since 18:42
+detail|full|232|42|Away|56|3.9 km|since Sun 7:05|3.9 km
+detail|full|232|42|Unknown|56||since 30 Mar|since 30 Mar
+detail|full|232|42|Work|56|12.5 km|since 9:00|12.5 km · since 9:00
+detail|full|352|42|Home|56||since 18:42|since 18:42
+detail|full|352|42|Away|56|3.9 km|since Sun 7:05|3.9 km · since Sun 7:05
+detail|full|352|42|Unknown|56||since 30 Mar|since 30 Mar
+detail|full|352|42|Work|56|12.5 km|since 9:00|12.5 km · since 9:00
+detail|full|172|30|Home|36||since 18:42|since 18:42
+detail|full|172|30|Away|36|3.9 km|since Sun 7:05|3.9 km
+detail|full|172|30|Unknown|36||since 30 Mar|
+detail|full|172|30|Work|36|12.5 km|since 9:00|12.5 km
+detail|brief|96|30|Home|36||since 18:42|
+detail|brief|96|30|Away|36|3.9 km|since Sun 7:05|
+detail|brief|96|30|Unknown|36||since 30 Mar|
+detail|brief|96|30|Work|36|12.5 km|since 9:00|

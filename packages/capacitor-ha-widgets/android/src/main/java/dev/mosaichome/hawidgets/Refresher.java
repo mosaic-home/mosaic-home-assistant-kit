@@ -77,12 +77,44 @@ final class Refresher {
         }
     }
 
-    /** Draws a widget from its last view, without asking Home Assistant. */
+    /**
+     * Draws a widget from its last view, without asking Home Assistant. `notice` (a problem, in the warning colour)
+     * replaces the detail line; without one, a widget whose last refresh failed says how old its content is.
+     */
     static void redraw(Context context, int widgetId, String notice) {
         JSONObject widget = WidgetStore.widget(context, widgetId);
         JSONObject view = widget == null ? setupView() : WidgetStore.view(context, widgetId);
+        boolean warns = true;
+        if (notice == null && widget != null && view != null && WidgetStore.failed(context, widgetId)) {
+            FailureNotice stale = FailureNotice.of(false, true, clock(context, WidgetStore.viewTime(context, widgetId)), null);
+            notice = stale.text;
+            warns = stale.warns;
+        }
         if (view == null) view = loadingView(widget);
-        AppWidgetManager.getInstance(context).updateAppWidget(widgetId, Renderer.render(context, widgetId, widget, view, notice));
+        AppWidgetManager.getInstance(context).updateAppWidget(widgetId, Renderer.render(context, widgetId, widget, view, notice, warns));
+    }
+
+    /**
+     * A refresh failed: a real sign-out asks to sign in again; anything else (no network, a timeout, a 5xx) keeps
+     * the last content with "Updated 14:46", or says what went wrong when there is no content yet.
+     */
+    static void failed(Context context, int widgetId, HaRest.Failure failure) {
+        if (failure.signedOut) {
+            redraw(context, widgetId, FailureNotice.SIGN_IN_AGAIN);
+            return;
+        }
+        if (WidgetStore.widget(context, widgetId) != null && WidgetStore.view(context, widgetId) != null) {
+            WidgetStore.setFailed(context, widgetId);
+            redraw(context, widgetId, null);
+        } else {
+            redraw(context, widgetId, FailureNotice.of(false, false, "", failure.getMessage()).text);
+        }
+    }
+
+    /** A moment as the phone shows clock times (12- or 24-hour as set), or "" for none. */
+    private static String clock(Context context, long at) {
+        if (at <= 0) return "";
+        return android.text.format.DateFormat.getTimeFormat(context).format(new java.util.Date(at));
     }
 
     private static JSONObject loadingView(JSONObject widget) {
@@ -138,15 +170,15 @@ final class Refresher {
                         draw(context, engine, fetcher, id, needs.get(id), engineContext);
                     } catch (HaRest.Failure failure) {
                         if (failure.signedOut) throw failure;
-                        redraw(context, id, failure.getMessage());
+                        failed(context, id, failure);
                     }
                 }
             } catch (HaRest.Failure failure) {
-                for (int id : configured) redraw(context, id, failure.signedOut ? "Open the app to sign in again" : failure.getMessage());
+                for (int id : configured) failed(context, id, failure);
             } catch (Engine.Unavailable unavailable) {
                 for (int id : configured) redraw(context, id, unavailable.getMessage());
             } catch (RuntimeException e) {
-                for (int id : configured) redraw(context, id, "Couldn't update");
+                for (int id : configured) failed(context, id, new HaRest.Failure("Couldn't update", false));
             }
             // What the widgets listen to changed: the live connection subscribes again.
             if (needsChanged) LiveService.sync(context);

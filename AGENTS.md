@@ -36,7 +36,10 @@ ESPHome, permissive dependencies only, no licence paperwork files) apply here in
 3. `npm run build` regenerates the Android side (provider class, manifest entry, launcher size and preview, type
    icon, engine bundle). Never edit generated files by hand; they are listed in `.gitignore`.
 4. If the type needs something new from Home Assistant, add the `Need` kind in `src/types.ts` and fetch it in
-   both places that answer needs: an app's own code and `Fetcher.java`.
+   both places that answer needs: an app's own code and `Fetcher.java`. Check it as a non-admin user too: REST
+   `POST /api/template` answers 401 to non-admins, so templates go over the WebSocket (`render_template`).
+5. Size rules shared by both renderers (`sizing.ts`/`Sizing.java`, `personLayout.ts`/`PersonLayout.java`) get
+   cases in `packages/ha-widgets/test/sizing-cases.txt`, which both test suites read.
 
 ## Adding a card kind (`packages/cards`)
 

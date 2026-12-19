@@ -18,6 +18,20 @@ export interface WidgetConfig {
   /** Shown in place of the entity's name. */
   name?: string;
   options: Record<string, OptionValue>;
+  /**
+   * What the widget's template listens to, as Home Assistant reported when the app last rendered it, so live
+   * updates redraw the widget only when one of these changes. `key` is `templateKey` of the template it was
+   * reported for; a template changed since then listens as if this were unset.
+   */
+  listeners?: TemplateListeners & { key: string };
+}
+
+/** What a template listens to (`render_template`'s `listeners`): entities, whole domains, everything, the clock. */
+export interface TemplateListeners {
+  entities: string[];
+  domains: string[];
+  all: boolean;
+  time: boolean;
 }
 
 /** Where and for whom a widget is drawn. */
@@ -47,10 +61,13 @@ export type Need =
    * REST `POST /api/template` renders for administrators only),
    * by `id`: `responses[id]` is a `TemplateResult`.
    */
-  | { kind: 'template'; id: string; template: string };
+  | { kind: 'template'; id: string; template: string; listeners?: TemplateListeners };
 
-/** What a `template` need gets: the rendered text, or Home Assistant's error. */
-export type TemplateResult = { text: string } | { error: string };
+/**
+ * What a `template` need gets: the rendered text, or Home Assistant's error. Over the WebSocket the text comes with
+ * what the template listens to.
+ */
+export type TemplateResult = { text: string; listeners?: TemplateListeners } | { error: string };
 
 /** The assistant's answer an `answer` need gets. */
 export interface Answer {

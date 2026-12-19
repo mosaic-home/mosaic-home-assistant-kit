@@ -64,6 +64,40 @@ public final class SizingCheck {
                     want = f[4] + "|" + f[5];
                     break;
                 }
+                case "extra": {
+                    Sizing.Parts p = new Sizing.Parts();
+                    p.title = "Energy";
+                    p.value = f[3];
+                    p.unit = f[4];
+                    p.detail = true;
+                    p.progress = b(f[5]);
+                    p.extra = i(f[6]);
+                    Sizing.Tile t = Sizing.tile(d(f[1]), d(f[2]), p);
+                    got = t.value + "|" + t.extra;
+                    want = f[7] + "|" + f[8];
+                    break;
+                }
+                case "people": {
+                    PersonLayout.Grid g = PersonLayout.grid(i(f[1]), (float) d(f[2]), (float) d(f[3]), b(f[4]));
+                    String[] levels = {"stack", "brief", "named", "full"};
+                    got = g.columns + "|" + g.lines + "|" + g.header + "|" + levels[g.level];
+                    want = f[5] + "|" + f[6] + "|" + f[7] + "|" + f[8];
+                    break;
+                }
+                case "spacing": {
+                    PersonLayout.Grid g = PersonLayout.grid(i(f[1]), (float) d(f[2]), (float) d(f[3]), true);
+                    int[] s = PersonLayout.spacing(g, i(f[1]), (float) d(f[3]), true);
+                    got = s[0] + "|" + s[1];
+                    want = f[4] + "|" + f[5];
+                    break;
+                }
+                case "detail": {
+                    java.util.List<String> levels = java.util.Arrays.asList("stack", "brief", "named", "full");
+                    double room = PersonLayout.detailRoom(levels.indexOf(f[1]), d(f[2]), d(f[3]), f[4], i(f[5]));
+                    got = PersonLayout.rowDetail(f[6], f[7], room);
+                    want = f.length > 8 ? f[8] : "";
+                    break;
+                }
                 default:
                     throw new IllegalArgumentException("Unknown case: " + line);
             }

@@ -49,7 +49,23 @@ final class LiveUpdates {
             }
         }
         return new Listeners.Need(need.optString("kind"), need.optString("entityId", null), need.optString("domain", null),
-                need.optString("template", null), dataEntities);
+                need.optString("template", null), dataEntities, listened(need.optJSONObject("listeners")));
+    }
+
+    /** A template need's kept listeners ({entities, domains, all}), as Home Assistant reported them; null without. */
+    static Listeners.Listens listened(JSONObject listeners) {
+        if (listeners == null) return null;
+        return new Listeners.Listens(strings(listeners.optJSONArray("entities")), strings(listeners.optJSONArray("domains")), listeners.optBoolean("all"));
+    }
+
+    private static java.util.Set<String> strings(JSONArray list) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        if (list == null) return out;
+        for (int i = 0; i < list.length(); i++) {
+            String value = list.optString(i, "");
+            if (!value.isEmpty()) out.add(value);
+        }
+        return out;
     }
 
     /**

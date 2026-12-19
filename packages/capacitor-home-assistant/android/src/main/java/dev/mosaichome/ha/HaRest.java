@@ -47,21 +47,42 @@ public final class HaRest {
         }
     }
 
-    /** A reachable address and a fresh token for one account: what every call below needs. */
+    /**
+     * A reachable address and a fresh token for one account: what every call below needs. A session made by
+     * {@link #connect} can ask for a fresh token after a 401; one made from a bare token can't.
+     */
     public static final class Session {
         public final String baseUrl;
-        public final String token;
+        /** The access token now in use; replaced when a 401 makes the session fetch a fresh one. */
+        public volatile String token;
+        private final Context context;
+        private final String accountId;
+        private final String clientId;
 
         public Session(String baseUrl, String token) {
+            this(baseUrl, token, null, null, null);
+        }
+
+        Session(String baseUrl, String token, Context context, String accountId, String clientId) {
             this.baseUrl = baseUrl;
             this.token = token;
+            this.context = context;
+            this.accountId = accountId;
+            this.clientId = clientId;
+        }
+
+        /** The current token, or (after a 401) a freshly refreshed one; without a refresh token, the stored one again. */
+        String token(boolean fresh) throws Exception {
+            if (!fresh || context == null) return token;
+            token = refreshedToken(context, accountId, baseUrl, clientId);
+            return token;
         }
     }
 
     /** Finds a reachable address among the account's and gets a fresh access token for it. */
     public static Session connect(Context context, String accountId, JSONArray urls, String clientId) throws Failure {
         String base = reachableUrl(urls == null ? new JSONArray() : urls);
-        return new Session(base, accessToken(context, accountId, base, clientId));
+        return new Session(base, accessToken(context, accountId, base, clientId), context, accountId, clientId);
     }
 
     /**
@@ -123,44 +144,76 @@ public final class HaRest {
         throw new Failure("Can't reach Home Assistant", false);
     }
 
-    /** A valid access token for the account, refreshed and stored when it is about to expire. */
+    /**
+     * A valid access token for the account, refreshed and stored when it is about to expire. When Home Assistant
+     * refuses the refresh, the stored token is returned as it is: the call made with it then meets Home
+     * Assistant's 401, and only that (twice, see {@link AuthRetry}) counts as signed out.
+     */
     public static String accessToken(Context context, String accountId, String baseUrl, String clientId) throws Failure {
+        JSONObject tokens = storedTokens(context, accountId);
+        String access = tokens.optString("accessToken", "");
+        if (tokens.isNull("expiresAt") || "llat".equals(tokens.optString("kind"))) return access;
+        long expiresAt = tokens.optLong("expiresAt", 0);
+        if (expiresAt - System.currentTimeMillis() > 60_000) return access;
+        try {
+            return refreshedToken(context, accountId, baseUrl, clientId);
+        } catch (AuthRetry.SignedOut refused) {
+            return access;
+        }
+    }
+
+    private static JSONObject storedTokens(Context context, String accountId) throws Failure {
         String raw = SecureStore.get(context, "tokens." + accountId);
         if (raw == null) throw new Failure("Open the app to sign in", true);
         try {
-            JSONObject tokens = new JSONObject(raw);
-            String access = tokens.optString("accessToken", "");
-            if (tokens.isNull("expiresAt") || "llat".equals(tokens.optString("kind"))) return access;
-            long expiresAt = tokens.optLong("expiresAt", 0);
-            if (expiresAt - System.currentTimeMillis() > 60_000) return access;
-            String refresh = tokens.optString("refreshToken", "");
-            if (refresh.isEmpty()) throw new Failure("Open the app to sign in", true);
+            return new JSONObject(raw);
+        } catch (Exception e) {
+            throw new Failure("Open the app to sign in", true);
+        }
+    }
+
+    /**
+     * A new access token from the stored refresh token, stored for next time. Long-lived tokens (and sign-ins
+     * without a refresh token) can't be refreshed: the stored token comes back. {@link AuthRetry.SignedOut} when
+     * Home Assistant refuses the refresh token (`invalid_grant`); any other trouble is an ordinary failure.
+     */
+    static String refreshedToken(Context context, String accountId, String baseUrl, String clientId) throws Failure, AuthRetry.SignedOut {
+        JSONObject tokens = storedTokens(context, accountId);
+        String access = tokens.optString("accessToken", "");
+        String refresh = tokens.optString("refreshToken", "");
+        if ("llat".equals(tokens.optString("kind")) || refresh.isEmpty()) return access;
+        Response response;
+        try {
             String form = "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refresh, "UTF-8")
-                    + "&client_id=" + URLEncoder.encode(clientId, "UTF-8");
-            Response response = request("POST", baseUrl + "/auth/token", "application/x-www-form-urlencoded", form, null, 8_000);
-            if (response.status == 400 || response.status == 401 || response.status == 403) {
-                throw new Failure("Open the app to sign in again", true);
-            }
-            if (response.status != 200) throw new Failure("Home Assistant answered " + response.status, false);
+                    + "&client_id=" + URLEncoder.encode(clientId == null ? "" : clientId, "UTF-8");
+            response = request("POST", baseUrl + "/auth/token", "application/x-www-form-urlencoded", form, null, 8_000);
+        } catch (java.net.SocketTimeoutException e) {
+            throw new Failure("Home Assistant took too long", false);
+        } catch (Exception e) {
+            throw new Failure("Can't reach Home Assistant", false);
+        }
+        if (AuthRetry.refreshRejected(response.status, response.body)) throw new AuthRetry.SignedOut();
+        if (response.status != 200) throw new Failure("Home Assistant answered " + response.status, false);
+        try {
             JSONObject fresh = new JSONObject(response.body);
             tokens.put("accessToken", fresh.getString("access_token"));
             tokens.put("expiresAt", System.currentTimeMillis() + fresh.optLong("expires_in", 1800) * 1000);
             SecureStore.set(context, "tokens." + accountId, tokens.toString());
             return fresh.getString("access_token");
-        } catch (Failure failure) {
-            throw failure;
         } catch (Exception e) {
-            throw new Failure("Can't reach Home Assistant", false);
+            throw new Failure("Home Assistant sent something unexpected", false);
         }
     }
 
-    private static Response call(Session session, String method, String path, Object json) throws Failure {
+    /**
+     * Runs a request with the session's token; after a 401, once more with a fresh token. Only a second 401 (or a
+     * refused refresh) is "sign in again"; timeouts and unreachable servers are ordinary failures.
+     */
+    private static <T> T authorized(Session session, AuthRetry.Call<T> call) throws Failure {
         try {
-            Response response = request(method, session.baseUrl + path, json == null ? null : "application/json",
-                    json == null ? null : json.toString(), session.token, 8_000);
-            if (response.status == 401) throw new Failure("Open the app to sign in again", true);
-            if (response.status >= 400) throw new Failure("Home Assistant answered " + response.status, false);
-            return response;
+            return AuthRetry.run(session::token, call);
+        } catch (AuthRetry.SignedOut signedOut) {
+            throw new Failure("Open the app to sign in again", true);
         } catch (Failure failure) {
             throw failure;
         } catch (java.net.SocketTimeoutException e) {
@@ -168,6 +221,16 @@ public final class HaRest {
         } catch (Exception e) {
             throw new Failure("Can't reach Home Assistant", false);
         }
+    }
+
+    private static Response call(Session session, String method, String path, Object json) throws Failure {
+        return authorized(session, (token) -> {
+            Response response = request(method, session.baseUrl + path, json == null ? null : "application/json",
+                    json == null ? null : json.toString(), token, 8_000);
+            if (response.status == 401) throw new AuthRetry.Unauthorized();
+            if (response.status >= 400) throw new Failure("Home Assistant answered " + response.status, false);
+            return response;
+        });
     }
 
     /**
@@ -220,14 +283,14 @@ public final class HaRest {
     public static Rendered renderTemplate(Session session, String template) throws Failure {
         String url = webSocketUrl(session);
         if (url == null) throw new Failure("Can't reach Home Assistant", false);
-        try {
+        return authorized(session, (token) -> {
             try (WebSocketClient client = WebSocketClient.open(url, 8_000, 10_000)) {
                 JSONObject hello = new JSONObject(text(client.receive()));
                 if (!"auth_required".equals(hello.optString("type"))) throw new Failure("Home Assistant sent something unexpected", false);
                 // The token goes only to this socket, at the base it was issued for (webSocketUrl).
-                client.send(new JSONObject().put("type", "auth").put("access_token", session.token).toString());
+                client.send(new JSONObject().put("type", "auth").put("access_token", token).toString());
                 JSONObject auth = new JSONObject(text(client.receive()));
-                if ("auth_invalid".equals(auth.optString("type"))) throw new Failure("Open the app to sign in again", true);
+                if ("auth_invalid".equals(auth.optString("type"))) throw new AuthRetry.Unauthorized();
                 if (!"auth_ok".equals(auth.optString("type"))) throw new Failure("Home Assistant sent something unexpected", false);
                 client.send(new JSONObject().put("id", 1).put("type", "render_template").put("template", template)
                         .put("report_errors", true).toString());
@@ -250,19 +313,13 @@ public final class HaRest {
                         case ERROR:
                             return new Rendered(null, reply.text);
                         case UNAUTHORIZED:
-                            throw new Failure("Open the app to sign in again", true);
+                            throw new AuthRetry.Unauthorized();
                         default:
                             break;
                     }
                 }
             }
-        } catch (Failure failure) {
-            throw failure;
-        } catch (java.net.SocketTimeoutException e) {
-            throw new Failure("Home Assistant took too long", false);
-        } catch (Exception e) {
-            throw new Failure("Can't reach Home Assistant", false);
-        }
+        });
     }
 
     private static String text(String message) throws Failure {
@@ -341,9 +398,12 @@ public final class HaRest {
             String url = TokenScope.resolve(session.baseUrl, path);
             if (url == null) throw new Failure("Can't load the picture", false);
             // The token goes only to the person's own Home Assistant, on every redirect hop too.
-            ScopedGet.Result response = ScopedGet.get(session.baseUrl, session.token, url, 8_000);
-            if (response.status >= 400) throw new Failure("Picture answered " + response.status, false);
-            return response.bytes;
+            return authorized(session, (token) -> {
+                ScopedGet.Result response = ScopedGet.get(session.baseUrl, token, url, 8_000);
+                if (response.status == 401) throw new AuthRetry.Unauthorized();
+                if (response.status >= 400) throw new Failure("Picture answered " + response.status, false);
+                return response.bytes;
+            });
         } catch (Failure failure) {
             throw failure;
         } catch (Exception e) {
@@ -354,22 +414,28 @@ public final class HaRest {
     /** POST /api/conversation/process: one turn with the conversation agent. */
     public static JSONObject converse(String baseUrl, String token, String text, String agentId, String language, String conversationId)
             throws Failure {
+        return converse(new Session(baseUrl, token), text, agentId, language, conversationId);
+    }
+
+    /** As above, on a session: a 401 is retried once with a fresh token before it counts as signed out. */
+    public static JSONObject converse(Session session, String text, String agentId, String language, String conversationId) throws Failure {
         try {
             JSONObject body = new JSONObject();
             body.put("text", text);
             if (agentId != null && !agentId.isEmpty()) body.put("agent_id", agentId);
             if (language != null && !language.isEmpty()) body.put("language", language);
             if (conversationId != null && !conversationId.isEmpty()) body.put("conversation_id", conversationId);
-            Response response = request("POST", baseUrl + "/api/conversation/process", "application/json", body.toString(), token, 8_000);
-            if (response.status == 401) throw new Failure("Open the app to sign in again", true);
+            Response response = authorized(session, (token) -> {
+                Response answer = request("POST", session.baseUrl + "/api/conversation/process", "application/json", body.toString(), token, 8_000);
+                if (answer.status == 401) throw new AuthRetry.Unauthorized();
+                return answer;
+            });
             if (response.status != 200) throw new Failure("Home Assistant answered " + response.status, false);
             return new JSONObject(response.body);
         } catch (Failure failure) {
             throw failure;
-        } catch (java.net.SocketTimeoutException e) {
-            throw new Failure("The assistant took too long", false);
         } catch (Exception e) {
-            throw new Failure("Can't reach Home Assistant", false);
+            throw new Failure("Home Assistant sent something unexpected", false);
         }
     }
 }
