@@ -84,6 +84,8 @@ public class HomeAssistantPlugin extends Plugin {
         }
         try {
             SecureStore.set(getContext(), name, value);
+            // The app saved a sign-in: lift an earlier refusal, even for the same long-lived token typed again.
+            if (name.startsWith("tokens.")) SecureStore.remove(getContext(), "signedout." + name.substring("tokens.".length()));
             call.resolve();
         } catch (Exception e) {
             call.reject("Could not store securely: " + e.getMessage());

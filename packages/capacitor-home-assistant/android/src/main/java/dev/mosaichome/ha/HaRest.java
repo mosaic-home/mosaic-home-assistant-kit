@@ -58,17 +58,20 @@ public final class HaRest {
         private final Context context;
         private final String accountId;
         private final String clientId;
+        /** The fingerprint of the sign-in this session started with, marked if Home Assistant turns it down. */
+        private final String mark;
 
         public Session(String baseUrl, String token) {
-            this(baseUrl, token, null, null, null);
+            this(baseUrl, token, null, null, null, null);
         }
 
-        Session(String baseUrl, String token, Context context, String accountId, String clientId) {
+        Session(String baseUrl, String token, Context context, String accountId, String clientId, String mark) {
             this.baseUrl = baseUrl;
             this.token = token;
             this.context = context;
             this.accountId = accountId;
             this.clientId = clientId;
+            this.mark = mark;
         }
 
         /** The current token, or (after a 401) a freshly refreshed one; without a refresh token, the stored one again. */
@@ -82,7 +85,8 @@ public final class HaRest {
     /** Finds a reachable address among the account's and gets a fresh access token for it. */
     public static Session connect(Context context, String accountId, JSONArray urls, String clientId) throws Failure {
         String base = reachableUrl(urls == null ? new JSONArray() : urls);
-        return new Session(base, accessToken(context, accountId, base, clientId), context, accountId, clientId);
+        String mark = markOf(storedTokens(context, accountId));
+        return new Session(base, accessToken(context, accountId, base, clientId), context, accountId, clientId, mark);
     }
 
     /**
@@ -158,7 +162,7 @@ public final class HaRest {
         try {
             return refreshedToken(context, accountId, baseUrl, clientId);
         } catch (AuthRetry.SignedOut refused) {
-            markSignedOut(context, accountId);
+            markSignedOut(context, accountId, markOf(tokens));
             throw new Failure(SIGN_IN_AGAIN, true);
         }
     }
@@ -188,13 +192,15 @@ public final class HaRest {
         return AuthRetry.signInMark(tokens.optString("kind"), tokens.optString("accessToken", ""), tokens.optString("refreshToken", ""));
     }
 
-    /** Remembers that Home Assistant turned the account's current sign-in down (see {@link #storedTokens}). */
-    static void markSignedOut(Context context, String accountId) {
-        if (context == null || accountId == null) return;
+    /**
+     * Remembers that Home Assistant turned down the sign-in with this fingerprint (see {@link #storedTokens}). The
+     * fingerprint comes from the tokens the refused call used, never from a fresh read, so a sign-in saved in the
+     * meantime is not caught by it.
+     */
+    static void markSignedOut(Context context, String accountId, String mark) {
+        if (context == null || accountId == null || mark == null) return;
         try {
-            String raw = SecureStore.get(context, "tokens." + accountId);
-            if (raw == null) return;
-            SecureStore.set(context, "signedout." + accountId, markOf(new JSONObject(raw)));
+            SecureStore.set(context, "signedout." + accountId, mark);
         } catch (Exception ignored) {
             // Without the mark the next cycle meets the same refusal and tries to mark it again.
         }
@@ -241,7 +247,7 @@ public final class HaRest {
         try {
             return AuthRetry.run(session::token, call);
         } catch (AuthRetry.SignedOut signedOut) {
-            markSignedOut(session.context, session.accountId);
+            markSignedOut(session.context, session.accountId, session.mark);
             throw new Failure(SIGN_IN_AGAIN, true);
         } catch (Failure failure) {
             throw failure;
