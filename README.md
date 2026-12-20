@@ -82,8 +82,8 @@ Requirements: Node 22.18 or newer (runs `.ts` directly).
 
 ```sh
 npm install
+npm run build      # build every package in dependency order, and the generated Android files
 npm run check      # lint, typecheck, unit tests, and a check that the generated Android files are current
-npm run build      # build every package in dependency order
 ```
 
 The Android side of the widgets is generated from the widget catalogue by
