@@ -76,4 +76,6 @@ compatible with what `Engine.java` sends and expects.
 
 - TypeScript runs directly with Node 22.18 or newer (erasable syntax only).
 - Multi-line edits from shell heredocs mangle backslashes; use the file tools.
+- In a fresh checkout run `npm run build` before `npm run check`: some Android files are generated, not committed.
+- A new version can take several minutes to show on npm after publishing. Wait and install again; don't republish.
 - Commit finished work once `npm run check` passes: exact paths, never `git add -A`; no pushing.
