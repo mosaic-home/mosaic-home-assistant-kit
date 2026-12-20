@@ -124,10 +124,19 @@ final class Renderer {
             minWidth = 146;
             maxHeight = 146;
         }
+        // Before Android 12 the system pads every widget by its default padding (8 dp on each side), and the
+        // reported sizes include it: lay out for the box that is really left, or a narrow row loses its text.
+        minWidth = Math.max(40, minWidth - LEGACY_PADDING);
+        maxWidth = maxWidth <= 0 ? 0 : Math.max(40, maxWidth - LEGACY_PADDING);
+        minHeight = minHeight <= 0 ? 0 : Math.max(40, minHeight - LEGACY_PADDING);
+        maxHeight = Math.max(40, maxHeight - LEGACY_PADDING);
         RemoteViews portrait = renderer.build(minWidth, maxHeight);
         if (maxWidth <= 0 || minHeight <= 0 || classOf(maxWidth, minHeight) == classOf(minWidth, maxHeight)) return portrait;
         return new RemoteViews(renderer.build(maxWidth, minHeight), portrait);
     }
+
+    /** The system's default widget padding before Android 12, both sides together, in dp. */
+    private static final float LEGACY_PADDING = 16;
 
     private static int bucket(float dp) {
         return Math.round(dp / 40f);
