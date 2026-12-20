@@ -322,6 +322,11 @@ final class Renderer {
 
     /** Sets the name as `fit` says: its size, and the lines it wraps to between words (never inside one). */
     private void nameSet(RemoteViews views, Sizing.NameFit fit) {
+        // A text view breaks a word too wide for its line in the middle; the name is cut before that happens.
+        android.text.TextPaint paint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        paint.setTextSize(fit.size * context.getResources().getDisplayMetrics().scaledDensity);
+        views.setTextViewText(R.id.mhw_title, Sizing.wholeWords(text("title"), fit.room * density - 1, paint::measureText));
         views.setTextViewTextSize(R.id.mhw_title, TypedValue.COMPLEX_UNIT_SP, fit.size);
         views.setInt(R.id.mhw_title, "setMaxLines", fit.lines);
     }
@@ -377,7 +382,10 @@ final class Renderer {
      */
     private RemoteViews sideHead(String line, boolean withToggle, double minBody) {
         Sizing.SideHeader h = Sizing.sideHeader(buildW, buildH, text("title"), !line.isEmpty(), withToggle && view.has("toggle"), minBody);
-        Sizing.NameFit fit = new Sizing.NameFit(h.size, h.lines, true);
+        boolean switched = withToggle && view.has("toggle");
+        double innerW = buildW - 2 * Sizing.padding(classOf(buildW, buildH));
+        double room = h.stacked ? innerW : h.badge ? Sizing.besideRoom(buildW, buildH, switched, Sizing.HEADER) : innerW - (switched ? Sizing.TOGGLE + 8 : 0);
+        Sizing.NameFit fit = new Sizing.NameFit(h.size, h.lines, true, room);
         if (h.stacked) return stackedHead(fit, line, withToggle);
         return head(line, (float) Sizing.HEADER, withToggle, fit, h.badge);
     }
@@ -1273,7 +1281,7 @@ final class Renderer {
     }
 
     /**
-     * A 270° dial: the track, the arc up to the value in the tone (fading in from the start), a knob at
+     * A 270° dial: the track, the arc up to the value in the tone, a knob at
      * the value and, when given, a small mark for the second value (the room temperature).
      */
     private Bitmap dialBitmap(JSONObject gauge, float sideDp) {
@@ -1282,8 +1290,7 @@ final class Renderer {
         Canvas canvas = new Canvas(bitmap);
         double min = gauge.optDouble("min", 0);
         double max = gauge.optDouble("max", 100);
-        double span = max - min <= 0 ? 1 : max - min;
-        float fraction = (float) Math.max(0, Math.min(1, (gauge.optDouble("value", min) - min) / span));
+        float sweep = (float) Sizing.dialSweep(gauge.optDouble("value", min), min, max);
         float stroke = Math.max(px(6), side * 0.075f);
         float pad = stroke / 2 + px(3);
         RectF arc = new RectF(pad, pad, side - pad, side - pad);
@@ -1294,27 +1301,19 @@ final class Renderer {
         paint.setColor(theme.dark ? Theme.alpha(0xFFFFFFFF, 0.09f) : Theme.alpha(0xFF000000, 0.08f));
         canvas.drawArc(arc, 135, 270, false, paint);
         int tone = toneColor();
-        if (fraction > 0.005f) {
-            float cx = side / 2f;
-            android.graphics.SweepGradient sweep = new android.graphics.SweepGradient(cx, cx,
-                    new int[] {Theme.alpha(tone, 0.35f), tone, tone}, new float[] {0f, Math.max(0.01f, fraction * 0.75f), 1f});
-            android.graphics.Matrix rotate = new android.graphics.Matrix();
-            rotate.setRotate(135, cx, cx);
-            sweep.setLocalMatrix(rotate);
-            paint.setShader(sweep);
-            canvas.drawArc(arc, 135, 270 * fraction, false, paint);
-            paint.setShader(null);
+        if (sweep > 0) {
+            paint.setColor(Theme.alpha(tone, Sizing.DIAL_FILL));
+            canvas.drawArc(arc, 135, sweep, false, paint);
         }
         float r = arc.width() / 2;
         float c = side / 2f;
         if (gauge.has("marker")) {
-            float markerFraction = (float) Math.max(0, Math.min(1, (gauge.optDouble("marker", min) - min) / span));
-            double angle = Math.toRadians(135 + 270 * markerFraction);
+            double angle = Math.toRadians(135 + Sizing.dialSweep(gauge.optDouble("marker", min), min, max));
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(theme.text);
             canvas.drawCircle(c + (float) (Math.cos(angle) * r), c + (float) (Math.sin(angle) * r), stroke * 0.22f, paint);
         }
-        double angle = Math.toRadians(135 + 270 * fraction);
+        double angle = Math.toRadians(135 + sweep);
         float kx = c + (float) (Math.cos(angle) * r);
         float ky = c + (float) (Math.sin(angle) * r);
         paint.setStyle(Paint.Style.FILL);

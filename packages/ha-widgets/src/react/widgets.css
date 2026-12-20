@@ -1090,7 +1090,7 @@
 }
 
 .mhw-dial-track {
-  stroke: rgb(255 255 255 / 0.09);
+  stroke: color-mix(in srgb, var(--mh-text, #f2f4f8) 9%, transparent);
 }
 
 .mhw-dial-value {

@@ -498,6 +498,15 @@ export function smallPlan(widthDp: number, heightDp: number, parts: SmallParts):
 /** A gauge card (a dial with the state in it) needs a dial at least this wide to read. */
 export const GAUGE_MIN = 60;
 
+/** How strongly a dial's arc up to the value is drawn: in full, over its faint track. */
+export const DIAL_FILL = 1;
+
+/** How far round a dial's 270 degrees a value sits, to a tenth of a degree. */
+export function dialSweep(value: number, min: number, max: number): number {
+  const span = max - min <= 0 ? 1 : max - min;
+  return Math.round(2700 * Math.max(0, Math.min(1, (value - min) / span))) / 10;
+}
+
 /**
  * The dial's size in a card, from the room left under the header and above the buttons: 0 when it would come out
  * under `GAUGE_MIN`, and the card draws as a plain tile (the state with its buttons) instead of clipping the buttons.

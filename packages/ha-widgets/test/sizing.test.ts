@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { VALUE_STEPS, buildView, buttonsFit, cellDp, forecastPlan, gaugeSide, gridDp, headerPlan, launcherGrid, listPlan, nameFit, newConfig, rowName, sideHeader, sizeClassOf, smallPlan, tilePlan, valueSize } from '../src/index.ts';
+import { DIAL_FILL, VALUE_STEPS, buildView, buttonsFit, cellDp, dialSweep, forecastPlan, gaugeSide, gridDp, headerPlan, launcherGrid, listPlan, nameFit, newConfig, rowName, sideHeader, sizeClassOf, smallPlan, tilePlan, valueSize } from '../src/index.ts';
 import { iconPath } from '../src/icons.ts';
 import { WidgetView } from '../src/react/index.ts';
 import { detailRoom, peopleGrid, peopleSpacing, rowDetail, type PeopleLevel } from '../src/react/personLayout.ts';
@@ -177,6 +177,9 @@ describe('sizing', () => {
           expect(`${c.value}|${c.mode}|${c.count}`).toBe(`${f[8]}|${f[9]}|${f[10]}`);
           break;
         }
+        case 'dial':
+          expect(`${dialSweep(n(1), n(2), n(3))}|${DIAL_FILL}`).toBe(`${f[4]}|${f[5]}`);
+          break;
         case 'gauge':
           expect(gaugeSide(n(1), n(2), f[3]!, bool(f[4]), n(5))).toBe(n(6));
           break;

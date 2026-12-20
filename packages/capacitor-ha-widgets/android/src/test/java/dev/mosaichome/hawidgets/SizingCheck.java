@@ -113,6 +113,10 @@ public final class SizingCheck {
                     want = f[8] + "|" + f[9] + "|" + f[10];
                     break;
                 }
+                case "dial":
+                    got = n(Sizing.dialSweep(d(f[1]), d(f[2]), d(f[3]))) + "|" + Sizing.DIAL_FILL;
+                    want = f[4] + "|" + f[5];
+                    break;
                 case "gauge":
                     got = String.valueOf(Sizing.gaugeSide(d(f[1]), d(f[2]), f[3], b(f[4]), i(f[5])));
                     want = f[6];
@@ -154,7 +158,33 @@ public final class SizingCheck {
             }
         }
         System.out.println("Sizing.java: " + (checked - failed) + " of " + checked + " shared cases pass");
-        if (failed > 0 || checked == 0) System.exit(1);
+        int broken = names();
+        if (failed > 0 || broken > 0 || checked == 0) System.exit(1);
+    }
+
+    /** Names cut before a text view would break a word: {title, room in letters, expected}. One letter is one wide. */
+    private static int names() {
+        String[][] cases = {
+            {"Outside Temperature", "8", "Outside Tempera…"},
+            {"Outside Temperature", "11", "Outside Temperature"},
+            {"Temperature", "5", "Temp…"},
+            {"Kitchen Light", "7", "Kitchen Light"},
+            {"Extraordinary Lamp", "6", "Extra…"},
+            {"  Two   gaps ", "9", "Two gaps"},
+            {"Lamp", "0", "…"},
+            {"\uD83D\uDCA1\uD83D\uDCA1", "3", "\uD83D\uDCA1…"},
+            {"", "9", ""},
+        };
+        int failed = 0;
+        for (String[] c : cases) {
+            String got = Sizing.wholeWords(c[0], d(c[1]), String::length);
+            if (!got.equals(c[2])) {
+                failed++;
+                System.out.println("FAIL whole words \"" + c[0] + "\" in " + c[1] + " -> \"" + got + "\"");
+            }
+        }
+        System.out.println("Whole words: " + cases.length + " checks, " + failed + " failed");
+        return failed;
     }
 
     private static double d(String s) {

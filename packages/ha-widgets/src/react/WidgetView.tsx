@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { durationText } from '../format.ts';
-import { BUTTON, GAP, GAUGE_MIN, HEADER, ROW, TALL, TOGGLE, besideLines, besideRoom, cellDp, forecastPlan, gaugeSide, headerPlan, headName, listPlan, nameFit, paddingOf, rowName, sideHeader, sizeClassOf, smallPlan, tilePlan, valueSize, type NameFit, type SizeClass } from '../sizing.ts';
+import { BUTTON, DIAL_FILL, GAP, GAUGE_MIN, HEADER, ROW, TALL, TOGGLE, besideLines, besideRoom, cellDp, dialSweep, forecastPlan, gaugeSide, headerPlan, headName, listPlan, nameFit, paddingOf, rowName, sideHeader, sizeClassOf, smallPlan, tilePlan, valueSize, type NameFit, type SizeClass } from '../sizing.ts';
 import type { CellSize } from '../types.ts';
 import type { Action, Control, Gauge, Picture, RichText, Row, Run, Series, TextBlock, View } from '../view.ts';
 import { Face, FacePile, PeopleList, PersonCard } from './Person.tsx';
@@ -71,20 +71,19 @@ function Chart({ series }: { series: Series }) {
 
 /** A 270° dial: the track, the arc to the value, a knob, and a mark for the second value. */
 function Dial({ gauge }: { gauge: Gauge }) {
-  const span = gauge.max - gauge.min || 1;
-  const fraction = Math.min(1, Math.max(0, (gauge.value - gauge.min) / span));
+  const sweep = dialSweep(gauge.value, gauge.min, gauge.max);
   const r = 42;
   const length = 2 * Math.PI * r * 0.75;
-  const point = (f: number) => {
-    const angle = ((135 + 270 * f) * Math.PI) / 180;
+  const point = (degrees: number) => {
+    const angle = ((135 + degrees) * Math.PI) / 180;
     return { x: 50 + Math.cos(angle) * r, y: 50 + Math.sin(angle) * r };
   };
-  const knob = point(fraction);
-  const marker = gauge.marker !== undefined ? point(Math.min(1, Math.max(0, (gauge.marker - gauge.min) / span))) : null;
+  const knob = point(sweep);
+  const marker = gauge.marker !== undefined ? point(dialSweep(gauge.marker, gauge.min, gauge.max)) : null;
   return (
     <svg className="mhw-dial" viewBox="0 0 100 100" aria-hidden="true">
       <circle className="mhw-dial-track" cx="50" cy="50" r={r} strokeDasharray={`${length} 999`} transform="rotate(135 50 50)" />
-      <circle className="mhw-dial-value" cx="50" cy="50" r={r} strokeDasharray={`${length * fraction} 999`} transform="rotate(135 50 50)" />
+      <circle className="mhw-dial-value" cx="50" cy="50" r={r} strokeDasharray={`${(length * sweep) / 270} 999`} strokeOpacity={DIAL_FILL} transform="rotate(135 50 50)" />
       {marker ? <circle className="mhw-dial-marker" cx={marker.x} cy={marker.y} r="1.8" /> : null}
       <circle className="mhw-dial-knob-ring" cx={knob.x} cy={knob.y} r="5" />
       <circle className="mhw-dial-knob" cx={knob.x} cy={knob.y} r="3.4" />

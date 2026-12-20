@@ -452,6 +452,13 @@ gauge|181|336|Bedroom Thermostat|true|3|157
 gauge|130|220|Hall|true|3|92
 gauge|378|336|Bedroom Thermostat|true|3|208
 gauge|203|220|Bedroom Thermostat|true|0|136
+# A dial's arc: dial|value|min|max|degrees of 270|opacity of the arc
+dial|21.5|7|35|139.8|1
+dial|7|7|35|0|1
+dial|35|7|35|270|1
+dial|40|7|35|270|1
+dial|5|7|35|0|1
+dial|50|50|50|0|1
 # Weather: forecast|w|h|value|unit|detail|days|value|mode|count
 forecast|276|220|21.6|°|true|6|28|columns|5
 forecast|276|338|21.6|°|true|7|36|rows|6

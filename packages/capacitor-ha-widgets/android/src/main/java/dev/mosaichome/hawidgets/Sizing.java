@@ -355,12 +355,39 @@ final class Sizing {
         final int size;
         final int lines;
         final boolean fits;
+        /** The width in dp the name was set for. */
+        final double room;
 
-        NameFit(int size, int lines, boolean fits) {
+        NameFit(int size, int lines, boolean fits, double room) {
             this.size = size;
             this.lines = lines;
             this.fits = fits;
+            this.room = room;
         }
+    }
+
+    /** The width of a text as it will be drawn. */
+    interface Measure {
+        double width(String text);
+    }
+
+    /**
+     * A name for a text view that breaks a word too wide for its line in the middle: from the first such word on, the
+     * text is cut with an ellipsis inside that word, so the words before it wrap whole ("Outside / Tempera…").
+     */
+    static String wholeWords(String title, double room, Measure measure) {
+        StringBuilder kept = new StringBuilder();
+        for (String word : title.trim().split("\\s+")) {
+            if (kept.length() > 0) kept.append(' ');
+            if (measure.width(word) <= room) {
+                kept.append(word);
+                continue;
+            }
+            int end = word.length();
+            while (end > 0 && measure.width(word.substring(0, end) + "…") > room) end = word.offsetByCodePoints(end, -1);
+            return kept.append(word, 0, end).append('…').toString();
+        }
+        return kept.toString();
     }
 
     /**
@@ -370,9 +397,9 @@ final class Sizing {
     static NameFit nameFit(String title, double roomW, int maxLines, int max, int min) {
         for (int size : NAME_STEPS) {
             if (size > max || size < min) continue;
-            for (int lines = 1; lines <= maxLines; lines++) if (nameFits(title, roomW, size, lines)) return new NameFit(size, lines, true);
+            for (int lines = 1; lines <= maxLines; lines++) if (nameFits(title, roomW, size, lines)) return new NameFit(size, lines, true, roomW);
         }
-        return new NameFit(Math.min(max, min), maxLines, false);
+        return new NameFit(Math.min(max, min), maxLines, false, roomW);
     }
 
     static NameFit nameFit(String title, double roomW, int maxLines) {
@@ -476,6 +503,15 @@ final class Sizing {
         // Even the icon and the state alone are too tall: the state takes what is left under the small icon.
         double room = Math.max(0, innerH - SMALL_COMPACT - (GAP - 2));
         return new Small(hasValue ? valueSize(value, unit, innerW, room, 18, 9) : 0, 1, 0, (int) SMALL_COMPACT);
+    }
+
+    /** How strongly a dial's arc up to the value is drawn: in full, over its faint track. */
+    static final int DIAL_FILL = 1;
+
+    /** How far round a dial's 270 degrees a value sits, to a tenth of a degree. */
+    static double dialSweep(double value, double min, double max) {
+        double span = max - min <= 0 ? 1 : max - min;
+        return Math.round(2700 * Math.max(0, Math.min(1, (value - min) / span))) / 10.0;
     }
 
     /** A gauge card (a dial with the state in it) needs a dial at least this wide to read. */
