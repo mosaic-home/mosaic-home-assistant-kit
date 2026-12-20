@@ -260,11 +260,11 @@ describe('React renderer at phone sizes', () => {
   });
 
   it('lists a tall weather card’s days one under another, and a low one side by side', () => {
-    const sky = state('weather.home', 'sunny', { friendly_name: 'Home', temperature: 21.6, temperature_unit: '°C', humidity: 90 });
-    const forecast = { 'weather.home': { forecast: Array.from({ length: 7 }, (_, i) => ({ datetime: new Date(Date.UTC(2026, 3, 15 + i)).toISOString(), condition: 'sunny', temperature: 12 + i, templow: 3 + i })) } };
+    const sky = state('weather.example', 'sunny', { friendly_name: 'Home', temperature: 21.6, temperature_unit: '°C', humidity: 90 });
+    const forecast = { 'weather.example': { forecast: Array.from({ length: 7 }, (_, i) => ({ datetime: new Date(Date.UTC(2026, 3, 15 + i)).toISOString(), condition: 'sunny', temperature: 12 + i, templow: 3 + i })) } };
     const drawAt = (width: number, height: number) =>
       renderToStaticMarkup(
-        createElement(WidgetView, { view: buildView(config('weather', ['weather.home']), { states: { 'weather.home': sky }, responses: { forecast } }, context), size: { width: 4, height: 2 }, dp: { width, height }, icon: iconPath }),
+        createElement(WidgetView, { view: buildView(config('weather', ['weather.example']), { states: { 'weather.example': sky }, responses: { forecast } }, context), size: { width: 4, height: 2 }, dp: { width, height }, icon: iconPath }),
       );
     const tall = drawAt(378, 336);
     expect(tall).toContain('mhw-day-rows');

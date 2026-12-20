@@ -14,7 +14,7 @@ const entities: Record<string, { device: string | null; name: string }> = {
   'sun.sun': { device: null, name: 'Sun' },
   'climate.hallway': { device: 'dev-thermostat', name: 'Hallway thermostat' },
   'sensor.hallway_humidity': { device: 'dev-thermostat', name: 'Hallway humidity' },
-  'camera.front_door': { device: 'dev-doorbell-cam', name: 'Front door' },
+  'camera.example_porch': { device: 'dev-doorbell-cam', name: 'Front door' },
   'person.alex': { device: null, name: 'Alex' },
   'zone.work': { device: null, name: 'Work' },
 };
@@ -126,7 +126,7 @@ describe('forecast', () => {
   });
 
   it("reads Home Assistant's own forecast", () => {
-    const ha = { 'weather.home': { forecast: [
+    const ha = { 'weather.example': { forecast: [
       { datetime: '2026-10-14T12:00:00Z', condition: 'partlycloudy', temperature: 17, templow: 6, precipitation_probability: 10 },
       { datetime: '2026-10-15T12:00:00Z', condition: 'rainy', temperature: 13, templow: 7, precipitation_probability: 70 },
     ] } };
@@ -185,7 +185,7 @@ describe('timeline', () => {
 describe('entity cards', () => {
   const withWeather: CardLookup = {
     ...lookup,
-    deviceOf: (id) => (id === 'weather.home' ? 'dev-weather' : lookup.deviceOf(id)),
+    deviceOf: (id) => (id === 'weather.example' ? 'dev-weather' : lookup.deviceOf(id)),
   };
 
   it('gives a thermostat its own card and its humidity sensor a device card', () => {
@@ -197,20 +197,20 @@ describe('entity cards', () => {
   });
 
   it('gives a camera on a small device its own card', () => {
-    expect(cardsFromTools([{ name: 'snap', result: { image: '/api/camera_proxy/camera.front_door' } }], lookup)).toEqual([
-      { kind: 'entity', entityId: 'camera.front_door' },
+    expect(cardsFromTools([{ name: 'snap', result: { image: '/api/camera_proxy/camera.example_porch' } }], lookup)).toEqual([
+      { kind: 'entity', entityId: 'camera.example_porch' },
     ]);
   });
 
   it('gives a weather entity its own card rather than a device card', () => {
-    expect(cardsFromTools([{ name: 'HassGetWeather', args: { name: 'weather.home' } }], withWeather)).toEqual([
-      { kind: 'entity', entityId: 'weather.home' },
+    expect(cardsFromTools([{ name: 'HassGetWeather', args: { name: 'weather.example' } }], withWeather)).toEqual([
+      { kind: 'entity', entityId: 'weather.example' },
     ]);
   });
 
   it('prefers a forecast from a tool over the weather entity', () => {
     const cards = cardsFromTools(
-      [{ name: 'forecast', args: { entity: 'weather.home' }, result: { now: { condition: 'Sunny', temperature: 20 } } }],
+      [{ name: 'forecast', args: { entity: 'weather.example' }, result: { now: { condition: 'Sunny', temperature: 20 } } }],
       withWeather,
     );
     expect(cards.map((c) => c.kind)).toEqual(['forecast']);
@@ -222,7 +222,7 @@ describe('storage', () => {
     const cards: Card[] = [
       { kind: 'forecast', now: { label: '', condition: 'Sunny', temp: 20, low: null, rain: null }, hours: [], days: [{ label: 'Mon', condition: null, temp: 3, low: -2, rain: 10 }] },
       { kind: 'timeline', items: [{ time: '08:00', title: 'Bins', detail: null }] },
-      { kind: 'entity', entityId: 'weather.home' },
+      { kind: 'entity', entityId: 'weather.example' },
     ];
     expect(decodeCards(JSON.parse(JSON.stringify(encodeCards(cards))))).toEqual(cards);
   });

@@ -64,9 +64,9 @@ public final class LiveCheck {
         check("history and state of one entity listen once", graph.entities.equals(set("sensor.outside")));
         Listeners.Listens lights = of(domain("light"));
         check("a domain need listens to the domain", lights.domains.equals(set("light")) && lights.entities.isEmpty());
-        Listeners.Listens weather = of(state("weather.home"),
-                new Listeners.Need("service", null, null, null, Arrays.asList("weather.home", "weather.other")));
-        check("a service need listens to the entities in its data", weather.entities.equals(set("weather.home", "weather.other")));
+        Listeners.Listens weather = of(state("weather.example"),
+                new Listeners.Need("service", null, null, null, Arrays.asList("weather.example", "weather.other")));
+        check("a service need listens to the entities in its data", weather.entities.equals(set("weather.example", "weather.other")));
         Listeners.Listens ask = of(new Listeners.Need("answer", null, null, null, null));
         check("an assistant answer listens to nothing", ask.isEmpty());
         check("no needs listen to nothing", Listeners.of(Collections.emptyList()).isEmpty());

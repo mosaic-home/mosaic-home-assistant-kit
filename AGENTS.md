@@ -8,8 +8,9 @@ ESPHome, permissive dependencies only, no licence paperwork files) apply here in
 
 - **No coupling to one app or one home.** The kit serves any app that talks to Home Assistant. Never assume entity
   names, areas, agents, languages or anyone's setup; everything comes from the Home Assistant it is pointed at.
-  Nothing app-specific goes into a package. Examples use generic ids (`light.kitchen`, `climate.hall`,
-  `homeassistant.local`, `192.0.2.10`).
+  Never assume what a home contains or what an entity means either: no special treatment of some devices over
+  others, only options the person sets. Nothing app-specific goes into a package. Examples use generic ids
+  (`light.kitchen`, `climate.hall`, `homeassistant.local`, `192.0.2.10`).
 - **Public APIs only.** Talk to Home Assistant through its documented WebSocket, REST and authentication APIs.
 - **Secrets never leave the device.** Tokens live in `SecureStore` under `tokens.<accountId>`; never log or print
   them, in TypeScript or Java. `WidgetStore` holds settings and views, never secrets.

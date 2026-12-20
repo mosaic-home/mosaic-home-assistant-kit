@@ -246,15 +246,15 @@ describe('graph without changes', () => {
 
 describe('weather', () => {
   it('shows now and the forecast days', () => {
-    const cfg = config('weather', ['weather.home']);
-    expect(needsFor(cfg, context)[1]).toEqual({ kind: 'service', id: 'forecast', domain: 'weather', service: 'get_forecasts', data: { entity_id: 'weather.home', type: 'daily' } });
+    const cfg = config('weather', ['weather.example']);
+    expect(needsFor(cfg, context)[1]).toEqual({ kind: 'service', id: 'forecast', domain: 'weather', service: 'get_forecasts', data: { entity_id: 'weather.example', type: 'daily' } });
     const view = buildView(
       cfg,
       {
-        ...data(state('weather.home', 'rainy', { temperature: 12.4, humidity: 81, temperature_unit: '°C' })),
+        ...data(state('weather.example', 'rainy', { temperature: 12.4, humidity: 81, temperature_unit: '°C' })),
         responses: {
           forecast: {
-            'weather.home': {
+            'weather.example': {
               forecast: [
                 { datetime: new Date(NOW).toISOString(), condition: 'rainy', temperature: 13, templow: 8, precipitation_probability: 70 },
                 { datetime: new Date(NOW + 86_400_000).toISOString(), condition: 'sunny', temperature: 16, templow: 7 },
