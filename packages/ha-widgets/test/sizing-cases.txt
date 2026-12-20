@@ -56,9 +56,9 @@ header|378|336|Bedroom Thermostat|false|false|false|1|40
 header|378|336|Bedroom Thermostat|true|true|false|1|48
 header|130|102|Hall|false|false|false|1|40
 header|130|102|Hall|true|true|false|1|40
-header|130|102|Living room ceiling spotlights|false|false|false|1|40
+header|130|102|Living room ceiling spotlights|false|false|false|2|40
 header|130|102|Living room ceiling spotlights|true|true|false|1|40
-header|130|102|Bedroom Thermostat|false|false|false|1|40
+header|130|102|Bedroom Thermostat|false|false|false|2|40
 header|130|102|Bedroom Thermostat|true|true|false|1|40
 tile|57|102|Kitchen|false|70%||false|false|0|false|18|0|1|false|false|1|false
 tile|57|102|Coffee machine|false|On||false|false|0|true|18|0|1|false|false|1|false
@@ -412,3 +412,78 @@ detail|brief|96|30|Home|36||since 18:42|
 detail|brief|96|30|Away|36|3.9 km|since Sun 7:05|
 detail|brief|96|30|Unknown|36||since 30 Mar|
 detail|brief|96|30|Work|36|12.5 km|since 9:00|
+
+# Names wrap between words, never inside one: name|title|room|maxLines|max|min|size|lines|fits
+name|Doors and windows|56|2|14|10|10|2|true
+name|Doors and windows|106|2|15|10|15|2|true
+name|Batteries|56|2|14|10|11|1|true
+name|Batteries|106|1|15|10|15|1|true
+name|Hall|56|2|14|10|14|1|true
+name|Living room ceiling spotlights|106|2|15|10|11|2|true
+name|Living room ceiling spotlights|56|2|14|10|10|2|false
+name|Temperature|50|2|10|9|9|2|false
+name|Kitchen Light|50|1|10|9|9|1|false
+name|Kitchen Light|50|2|10|9|10|2|true
+name|Large Range|62|2|13|10|13|2|true
+# A name beside the badge of a one-row card: rowname|title|room|two|max|size|lines|fits
+rowname|Large Range|62|true|14|13|2|true
+rowname|Large Range|62|false|14|12|1|false
+rowname|Coffee machine|80|true|14|13|2|true
+rowname|Hall|62|true|14|14|1|true
+rowname|Living room ceiling spotlights|62|true|14|12|2|false
+# One cell on tall and short launcher cells: small|w|h|value|unit|title|button|value|lines|name|badge
+small|57|102|On||Kitchen light|false|18|1|2|32
+small|57|102|15.6|°C|Outside|false|14|1|2|32
+small|62|98|15.6|°C|Outside temperature|false|16|1|2|32
+small|62|88|On||Kitchen Light|false|18|1|1|24
+small|62|80|On||Kitchen Light|false|18|1|1|24
+small|62|72|On||Kitchen Light|false|18|1|0|24
+small|62|62|On||Kitchen Light|false|18|1|0|24
+small|62|80|21.5|°|Bedroom Thermostat|false|18|1|1|24
+small|62|72|||Coffee Maker|true|0|1|2|32
+small|62|88|||Coffee Maker|true|0|1|2|40
+small|62|118|||Coffee Maker|true|0|1|2|40
+small|57|102|Armed away||Alarm|false|13|2|1|32
+small|57|72|Armed away||Alarm|false|13|2|0|24
+# A dial only where it has room beside the buttons: gauge|w|h|title|subtitle|controls|side (0: a plain tile)
+gauge|203|220|Bedroom Thermostat|true|3|78
+gauge|276|220|Bedroom Thermostat|true|3|92
+gauge|181|336|Bedroom Thermostat|true|3|157
+gauge|130|220|Hall|true|3|92
+gauge|378|336|Bedroom Thermostat|true|3|208
+gauge|203|220|Bedroom Thermostat|true|0|136
+# Weather: forecast|w|h|value|unit|detail|days|value|mode|count
+forecast|276|220|21.6|°|true|6|28|columns|5
+forecast|276|338|21.6|°|true|7|36|rows|6
+forecast|378|336|21.6|°|true|7|36|rows|6
+forecast|378|336|21.6|°|true|3|45|columns|3
+forecast|378|336|21.6|°|false|7|36|rows|7
+forecast|130|338|21.6|°|true|7|36|rows|6
+forecast|276|220|21.6|°|true|0|45|columns|0
+forecast|130|220|21.6|°|true|6|28|columns|3
+forecast|378|500|21.6|°|true|7|45|rows|7
+# A card with a body of its own: side|w|h|title|subtitle|toggle|minBody|stacked|badge|lines|size|height
+side|130|220|Doors and windows|true|false|48|true|true|2|15|100
+side|130|220|Hall|true|false|48|false|true|1|14|40
+side|130|160|Bedroom Thermostat|true|false|60|false|false|2|14|54
+side|130|160|Doors and windows|true|false|48|false|false|2|14|54
+side|130|160|Demo Weather South|true|false|80|false|false|2|13|54
+side|130|220|Demo Weather South|true|false|80|true|true|2|13|100
+side|181|160|Bedroom Thermostat|true|false|60|false|true|2|14|54
+side|203|220|Bedroom Thermostat|true|false|108|false|true|2|14|54
+side|276|220|Bedroom Thermostat|true|false|60|false|true|1|14|40
+side|276|220|Living room ceiling spotlights|true|true|48|false|true|2|14|54
+side|378|336|Living room ceiling spotlights|true|false|80|false|true|1|14|40
+side|130|102|Backup Automatic backup|false|false|60|false|false|2|12|40
+# A list under a header of another height: listhead|h|rows|controls|head|shown|more
+listhead|220|7|false|98|1|6
+listhead|220|7|false|40|2|5
+listhead|336|9|false|98|3|6
+listhead|160|4|false|40|1|3
+listhead|160|4|false|54|1|3
+# A weather card under a header of another height: forecasthead|w|h|value|unit|detail|days|head|value|mode|count
+forecasthead|130|338|21.6|°|true|7|98|45|columns|2
+forecasthead|130|338|21.6|°|true|7|40|36|rows|6
+forecasthead|276|220|21.6|°|true|6|98|13|columns|5
+forecasthead|378|336|21.6|°|true|7|54|36|rows|5
+forecasthead|378|336|21.6|°|true|7|40|36|rows|6

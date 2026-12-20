@@ -193,7 +193,7 @@ export const weather: WidgetType = {
       const humidity = toNumber(attr(state, 'humidity'));
       const hourly = option<string>(config, 'forecast', 'daily') === 'hourly';
       const days: Day[] = forecastOf(data.responses?.forecast, entityId)
-        .slice(0, 6)
+        .slice(0, 7)
         .map((entry) => {
           const at = parseTime(entry.datetime);
           return {

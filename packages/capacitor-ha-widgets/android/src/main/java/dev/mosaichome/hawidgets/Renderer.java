@@ -317,30 +317,69 @@ final class Renderer {
 
     /** The header beside the badge (or the face, `leadDp` square), with `line` under the name and the switch at its end when asked. */
     private RemoteViews head(String line, float leadDp, boolean withToggle) {
+        return head(line, leadDp, withToggle, null);
+    }
+
+    /** Sets the name as `fit` says: its size, and the lines it wraps to between words (never inside one). */
+    private void nameSet(RemoteViews views, Sizing.NameFit fit) {
+        views.setTextViewTextSize(R.id.mhw_title, TypedValue.COMPLEX_UNIT_SP, fit.size);
+        views.setInt(R.id.mhw_title, "setMaxLines", fit.lines);
+    }
+
+    /** As above; `fit` is the name's setting, or null in a card of two rows (worked out from the room beside the badge). */
+    private RemoteViews head(String line, float leadDp, boolean withToggle, Sizing.NameFit fit) {
+        return head(line, leadDp, withToggle, fit, true);
+    }
+
+    /** As above; without the badge (`badge` false) the name has the badge's room too. */
+    private RemoteViews head(String line, float leadDp, boolean withToggle, Sizing.NameFit fit, boolean badge) {
         RemoteViews head = new RemoteViews(context.getPackageName(), R.layout.mhw_head);
-        lead(head, leadDp);
+        boolean switched = withToggle && view.has("toggle");
+        if (fit == null) {
+            // Worked out from the room beside the badge; a name that does not fit there drops the badge (a face stays).
+            Sizing.NameFit beside = Sizing.nameFit(text("title"), Sizing.besideRoom(buildW, buildH, switched, leadDp), Sizing.besideLines(buildW, buildH, text("title"), switched), 14, 12);
+            fit = beside;
+            if (!beside.fits && !view.has("avatar")) {
+                double innerW = buildW - 2 * Sizing.padding(classOf(buildW, buildH));
+                fit = Sizing.nameFit(text("title"), innerW - (switched ? Sizing.TOGGLE + 8 : 0), leadDp >= 38 ? 2 : 1, 14, 12);
+                badge = false;
+            }
+        }
+        if (badge) {
+            lead(head, leadDp);
+        } else {
+            head.setViewVisibility(R.id.mhw_badge, View.GONE);
+            head.setViewVisibility(R.id.mhw_face, View.GONE);
+        }
         head.setTextViewText(R.id.mhw_title, text("title"));
         head.setTextColor(R.id.mhw_title, strong());
-        Sizing.SizeClass size = classOf(buildW, buildH);
-        if (size == Sizing.SizeClass.MEDIUM || size == Sizing.SizeClass.LARGE) {
-            int lines = Sizing.besideLines(buildW, buildH, text("title"), withToggle && view.has("toggle"));
-            if (lines > 1) head.setInt(R.id.mhw_title, "setMaxLines", lines);
-        }
+        nameSet(head, fit);
         subtitle(head, line);
         if (withToggle) toggle(head);
         return head;
     }
 
     /** A narrow card's header: the badge and the switch on top, the name under them on up to `lines` lines. */
-    private RemoteViews stackedHead(int lines) {
+    private RemoteViews stackedHead(Sizing.NameFit fit, String line, boolean withToggle) {
         RemoteViews head = new RemoteViews(context.getPackageName(), R.layout.mhw_head_stacked);
         lead(head, (float) Sizing.HEADER);
         head.setTextViewText(R.id.mhw_title, text("title"));
         head.setTextColor(R.id.mhw_title, strong());
-        head.setInt(R.id.mhw_title, "setMaxLines", lines);
-        subtitle(head, text("subtitle"));
-        toggle(head);
+        nameSet(head, fit);
+        subtitle(head, line);
+        if (withToggle) toggle(head);
         return head;
+    }
+
+    /**
+     * The header of a card with a body of its own: beside the badge while the name fits there at 12 dp, else stacked
+     * under it, else (the body of `minBody` dp would not fit) the name alone at the full width.
+     */
+    private RemoteViews sideHead(String line, boolean withToggle, double minBody) {
+        Sizing.SideHeader h = Sizing.sideHeader(buildW, buildH, text("title"), !line.isEmpty(), withToggle && view.has("toggle"), minBody);
+        Sizing.NameFit fit = new Sizing.NameFit(h.size, h.lines, true);
+        if (h.stacked) return stackedHead(fit, line, withToggle);
+        return head(line, (float) Sizing.HEADER, withToggle, fit, h.badge);
     }
 
     private void lead(RemoteViews head, float leadDp) {
@@ -461,8 +500,9 @@ final class Renderer {
     /** One cell: the icon (solid while on), the state as large as fits, and the name on up to two lines. */
     private void small(RemoteViews root, boolean button, float widthDp, float heightDp) {
         RemoteViews small = new RemoteViews(context.getPackageName(), R.layout.mhw_small);
-        badge(small, button ? 40 : 32, solid());
-        Sizing.Tile plan = plan(widthDp, heightDp);
+        // A short cell drops the name's second line, then shrinks the icon, then drops the name.
+        Sizing.Small plan = Sizing.small(widthDp, heightDp, bigText(), text("unit"), text("title"), button);
+        badge(small, plan.badge, solid());
         long countdown = view.optLong("countdown", 0);
         String value = bigText();
         if (countdown > System.currentTimeMillis()) {
@@ -478,9 +518,13 @@ final class Renderer {
             small.setTextViewTextSize(R.id.mhw_value, TypedValue.COMPLEX_UNIT_DIP, plan.value);
             small.setInt(R.id.mhw_value, "setMaxLines", plan.lines);
         }
-        small.setTextViewText(R.id.mhw_title, text("title"));
-        small.setTextColor(R.id.mhw_title, ok() ? theme.muted : theme.faint);
-        if (plan.lines > 1) small.setInt(R.id.mhw_title, "setMaxLines", 1);
+        if (plan.name == 0) {
+            small.setViewVisibility(R.id.mhw_title, View.GONE);
+        } else {
+            small.setTextViewText(R.id.mhw_title, text("title"));
+            small.setTextColor(R.id.mhw_title, ok() ? theme.muted : theme.faint);
+            nameSet(small, Sizing.nameFit(text("title"), widthDp - 2 * Sizing.padding(Sizing.SizeClass.SMALL), plan.name, 10, 9));
+        }
         int pad = px((float) Sizing.padding(Sizing.SizeClass.SMALL));
         root.setViewPadding(contentId, pad, pad, pad, pad);
         root.addView(contentId, small);
@@ -511,6 +555,7 @@ final class Renderer {
         }
         tall.setTextViewText(R.id.mhw_title, text("title"));
         tall.setTextColor(R.id.mhw_title, strong());
+        nameSet(tall, Sizing.nameFit(text("title"), widthDp - 2 * Sizing.padding(Sizing.SizeClass.TALL), 2, 13, 12));
         if (plan.toggle) toggle(tall);
         int pad = px((float) Sizing.padding(Sizing.SizeClass.TALL));
         root.setViewPadding(contentId, pad, pad, pad, pad);
@@ -520,7 +565,17 @@ final class Renderer {
 
     /** One line: the value under the name, the buttons that fit and the switch at the end. */
     private void wide(RemoteViews root, String layout, float widthDp, float heightDp) {
-        RemoteViews head = head("", Math.max(24, Math.min(38, heightDp - 16)), !"list".equals(layout) || people() != null);
+        float leadDp = Math.max(24, Math.min(38, heightDp - 16));
+        boolean endToggle = (!"list".equals(layout) || people() != null) && view.has("toggle");
+        int shownControls = "list".equals(layout) ? 0 : plan(widthDp, heightDp).controls;
+        double wideRoom = widthDp - 24 - leadDp - 10 - shownControls * (Sizing.BUTTON + Sizing.GAP) - (endToggle ? Sizing.TOGGLE + Sizing.GAP : 0);
+        boolean hasLine = !"button".equals(layout) ? !(text("value").isEmpty() && detailText().isEmpty() && text("subtitle").isEmpty()) : !text("subtitle").isEmpty();
+        double wideInnerH = heightDp - 24;
+        boolean wideTwo = hasLine ? wideInnerH >= 2 * 17 + 16 + 4 : wideInnerH >= 2 * 17 + 4;
+        Sizing.NameFit wideName = Sizing.rowName(text("title"), wideRoom, wideTwo, 14);
+        boolean wideBare = !wideName.fits && !view.has("avatar");
+        if (wideBare) wideName = Sizing.rowName(text("title"), wideRoom + leadDp + 10, wideTwo, 14);
+        RemoteViews head = head("", leadDp, !"list".equals(layout) || people() != null, wideName, !wideBare);
         JSONArray people = people();
         if (people != null && widthDp >= 200) {
             head.setViewVisibility(R.id.mhw_pile, View.VISIBLE);
@@ -561,9 +616,7 @@ final class Renderer {
         float innerW = widthDp - 24;
         float innerH = heightDp - 24;
         if ("button".equals(layout)) {
-            RemoteViews head = head(ok() ? text("subtitle") : text("message"), 40, false);
-            head.setInt(R.id.mhw_title, "setMaxLines", 2);
-            head.setTextViewTextSize(R.id.mhw_title, TypedValue.COMPLEX_UNIT_SP, 15);
+            RemoteViews head = head(ok() ? text("subtitle") : text("message"), 40, false, Sizing.nameFit(text("title"), innerW - 40 - 10, 2, 15, 12));
             root.addView(contentId, spacer());
             root.addView(contentId, head);
             root.addView(contentId, spacer());
@@ -619,7 +672,7 @@ final class Renderer {
         if (extra != null) value.addView(R.id.mhw_value_end, extra);
         addControls(value, R.id.mhw_value_end, shown, true);
         toggle(value);
-        root.addView(contentId, head(line, 34, false));
+        root.addView(contentId, head(line, 34, false, Sizing.rowName(text("title"), innerW - 34 - 10, line.isEmpty(), 14)));
         root.addView(contentId, spacer());
         root.addView(contentId, value);
         if (!list && plan.bar) addProgress(root, contentId, widthDp, true);
@@ -628,14 +681,16 @@ final class Renderer {
     /** Two rows or more: the header (stacked when narrow), the big text fitted to the room, the detail, the bar and the buttons that fit. */
     private void card(RemoteViews root, float widthDp, float heightDp, Sizing.SizeClass size) {
         JSONObject gauge = view.optJSONObject("gauge");
-        if (gauge != null && view.optLong("countdown", 0) == 0 && ok()) {
+        Sizing.Tile plan = plan(widthDp, heightDp);
+        // A dial only where it has room beside the buttons; a card too low for both is a plain tile.
+        if (gauge != null && view.optLong("countdown", 0) == 0 && ok() && Sizing.gaugeSide(widthDp, heightDp, text("title"), !text("subtitle").isEmpty(), plan.controls) > 0) {
             gaugeCard(root, gauge, widthDp, heightDp);
             return;
         }
-        Sizing.Tile plan = plan(widthDp, heightDp);
         Sizing.Header header = Sizing.header(widthDp, heightDp, text("title"), !text("subtitle").isEmpty(), view.has("toggle"));
-        RemoteViews top = header.stacked ? stackedHead(plan.head) : head(true);
-        top.setInt(R.id.mhw_title, "setMaxLines", plan.head);
+        Sizing.NameFit headFit = Sizing.headName(widthDp, heightDp, text("title"), view.has("toggle"),
+            new Sizing.Header(header.stacked, plan.head, header.height, header.badge));
+        RemoteViews top = header.stacked ? stackedHead(headFit, text("subtitle"), true) : head(text("subtitle"), (float) Sizing.HEADER, true, headFit, header.badge);
         root.addView(contentId, top);
         String big = bigText();
         root.addView(contentId, spacer());
@@ -665,12 +720,12 @@ final class Renderer {
 
     /** Header, the dial with the value (and the detail) in its middle, then the buttons that fit. */
     private void gaugeCard(RemoteViews root, JSONObject gauge, float widthDp, float heightDp) {
-        root.addView(contentId, head(true));
+        root.addView(contentId, sideHead(text("subtitle"), false, Sizing.GAUGE_MIN + (plan(widthDp, heightDp).controls > 0 ? Sizing.BUTTON + Sizing.GAP + 4 : 0)));
         RemoteViews dial = new RemoteViews(context.getPackageName(), R.layout.mhw_gauge);
         int shown = plan(widthDp, heightDp).controls;
         float innerW = widthDp - 24;
         float innerH = heightDp - 24;
-        float side = (float) Math.max(60, Math.min(innerW, innerH - Sizing.header(widthDp, heightDp, text("title"), !text("subtitle").isEmpty()).height - 6 - (shown > 0 ? Sizing.BUTTON + Sizing.GAP + 4 : 0)));
+        float side = Sizing.gaugeSide(widthDp, heightDp, text("title"), !text("subtitle").isEmpty(), shown);
         dial.setImageViewBitmap(R.id.mhw_image, dialBitmap(gauge, side));
         String value = text("value") + (text("unit").isEmpty() ? "" : " " + text("unit"));
         dial.setTextViewText(R.id.mhw_value, value);
@@ -695,6 +750,7 @@ final class Renderer {
         badge(face, Math.round(Math.max(44, Math.min(76, Math.min(innerH * 0.42f, innerW * 0.5f)))), solid());
         face.setTextViewText(R.id.mhw_title, text("title"));
         face.setTextColor(R.id.mhw_title, strong());
+        nameSet(face, Sizing.nameFit(text("title"), innerW, 2, 16, 12));
         String line = ok() ? text("subtitle") : text("message");
         if (notice != null) line = notice;
         if (!line.isEmpty()) {
@@ -709,7 +765,7 @@ final class Renderer {
     private void list(RemoteViews root, float widthDp, float heightDp) {
         float innerW = widthDp - 24;
         String reading = text("value") + (text("unit").isEmpty() ? "" : " " + text("unit"));
-        root.addView(contentId, head(!text("value").isEmpty() ? reading : text("subtitle"), (float) Sizing.HEADER, innerW >= 150));
+        root.addView(contentId, sideHead(!text("value").isEmpty() ? reading : text("subtitle"), innerW >= 150, Sizing.ROW));
         JSONArray rows = view.optJSONArray("rows");
         Sizing.Tile plan = plan(widthDp, heightDp);
         RemoteViews column = new RemoteViews(context.getPackageName(), R.layout.mhw_column_container);
@@ -1003,13 +1059,34 @@ final class Renderer {
         JSONArray days = view.optJSONArray("days");
         boolean hasDays = days != null && days.length() > 0;
         String detail = detailText();
-        root.addView(contentId, head(true));
-        root.addView(contentId, valueRow(Sizing.valueSize(text("value"), text("unit"), innerW, innerH - 38 - 6 - (detail.isEmpty() ? 0 : 20) - (hasDays ? 92 : 0), size == Sizing.SizeClass.LARGE ? 48 : 40)));
+        double headDp = Sizing.sideHeader(widthDp, heightDp, text("title"), !text("subtitle").isEmpty(), false, 80).height;
+        Sizing.Forecast coming = Sizing.forecast(widthDp, heightDp, text("value"), text("unit"), !detail.isEmpty(), hasDays ? days.length() : 0, headDp);
+        root.addView(contentId, sideHead(text("subtitle"), false, 80));
+        root.addView(contentId, valueRow(coming.value));
         addDetail(root, contentId);
         root.addView(contentId, spacer());
         if (!hasDays) return;
-        int fit = size == Sizing.SizeClass.LARGE ? Math.min(6, (int) Math.floor((innerW + 4) / 44)) : Math.max(2, Math.min(4, (int) Math.floor((innerW + 4) / 34)));
-        int count = Math.min(days.length(), fit);
+        int count = Math.min(days.length(), coming.count);
+        if (coming.rows) {
+            // A tall card: the days one under another, each with its icon, its chance of rain and its low and high.
+            for (int i = 0; i < count; i++) {
+                JSONObject day = days.optJSONObject(i);
+                if (day == null) continue;
+                RemoteViews line = new RemoteViews(context.getPackageName(), R.layout.mhw_day_row);
+                line.setTextViewText(R.id.mhw_day_label, day.optString("label"));
+                line.setTextColor(R.id.mhw_day_label, theme.muted);
+                line.setImageViewBitmap(R.id.mhw_day_icon, Icons.bitmap(context, day.optString("icon"), px(22)));
+                line.setInt(R.id.mhw_day_icon, "setColorFilter", theme.accent);
+                line.setTextViewText(R.id.mhw_day_rain, day.optString("precipitation", ""));
+                line.setTextColor(R.id.mhw_day_rain, theme.muted);
+                line.setTextViewText(R.id.mhw_day_low, day.optString("low", ""));
+                line.setTextColor(R.id.mhw_day_low, theme.muted);
+                line.setTextViewText(R.id.mhw_day_high, day.optString("high"));
+                line.setTextColor(R.id.mhw_day_high, theme.text);
+                root.addView(contentId, line);
+            }
+            return;
+        }
         RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.mhw_row_container);
         for (int i = 0; i < count; i++) {
             JSONObject day = days.optJSONObject(i);
@@ -1031,7 +1108,7 @@ final class Renderer {
     }
 
     private void chart(RemoteViews root, Sizing.SizeClass size, float widthDp, float heightDp) {
-        root.addView(contentId, head(false));
+        root.addView(contentId, sideHead("", false, 70));
         root.addView(contentId, valueRow(Sizing.valueSize(text("value"), text("unit"), widthDp - 24, 44, size == Sizing.SizeClass.LARGE ? 44 : 36)));
         addDetail(root, contentId);
         JSONObject series = view.optJSONObject("series");
@@ -1079,12 +1156,13 @@ final class Renderer {
 
     /** The question, the answer in the lines that fit, and when it was asked. */
     private void answer(RemoteViews root, float heightDp) {
-        root.addView(contentId, head(false));
+        double headDp = Sizing.sideHeader(buildW, buildH, text("title"), false, false, 60).height;
+        root.addView(contentId, sideHead("", false, 60));
         String value = text("value");
         if (value.isEmpty()) value = text("message");
         String detail = notice != null ? notice : text("detail");
         RemoteViews text = line(value, theme.text, R.layout.mhw_answer);
-        text.setInt(R.id.mhw_text, "setMaxLines", Math.max(2, (int) Math.floor((heightDp - 24 - 38 - 6 - (detail.isEmpty() ? 0 : 18)) / 19)));
+        text.setInt(R.id.mhw_text, "setMaxLines", Math.max(2, (int) Math.floor((heightDp - 24 - headDp - 6 - (detail.isEmpty() ? 0 : 18)) / 19)));
         root.addView(contentId, text);
         if (!detail.isEmpty()) root.addView(contentId, line(detail, noticeColor(), R.layout.mhw_text));
     }

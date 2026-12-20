@@ -155,6 +155,8 @@ export interface HeaderPlan {
   /** Lines the name may take. */
   lines: number;
   height: number;
+  /** The badge is shown: false when the name needs its room (it then has the card's full width). */
+  badge: boolean;
 }
 
 /**
@@ -164,14 +166,27 @@ export interface HeaderPlan {
 export function headerPlan(widthDp: number, heightDp: number, title: string, subtitle: boolean, toggle = false, maxLines = 2): HeaderPlan {
   const cls = sizeClassOf(widthDp, heightDp);
   const innerW = widthDp - 2 * paddingOf(cls);
-  if (cls !== 'medium' && cls !== 'large') return { stacked: false, lines: 1, height: HEADER };
+  if (cls !== 'medium' && cls !== 'large') {
+    const room = besideRoom(widthDp, heightDp, toggle);
+    if (nameFit(title, room, 1, 14, 12).fits) return { stacked: false, lines: 1, height: HEADER, badge: true };
+    if (subtitle) return { stacked: false, lines: 1, height: HEADER, badge: false };
+    return { stacked: false, lines: 2, height: HEADER, badge: nameFit(title, room, 2, 14, 12).fits };
+  }
   const top = toggle ? TARGET : HEADER;
   if (innerW < 180) {
     const lines = Math.min(maxLines, title.length * STACKED_CHAR > innerW ? 2 : 1);
-    return { stacked: true, lines, height: top + GAP + lines * TITLE_LINE + (subtitle ? 16 : 0) };
+    return { stacked: true, lines, height: top + GAP + lines * TITLE_LINE + (subtitle ? 16 : 0), badge: true };
   }
   const lines = Math.min(maxLines, besideLines(widthDp, heightDp, title, toggle));
-  return { stacked: false, lines, height: Math.max(top, lines * TITLE_LINE + (subtitle ? 16 : 0)) };
+  return { stacked: false, lines, height: Math.max(top, lines * TITLE_LINE + (subtitle ? 16 : 0)), badge: true };
+}
+
+/** A name set for a header the plan chose: under the badge at the card's width, or beside it (or, badge dropped, alone). */
+export function headName(widthDp: number, heightDp: number, title: string, toggle: boolean, plan: HeaderPlan): NameFit {
+  const innerW = widthDp - 2 * paddingOf(sizeClassOf(widthDp, heightDp));
+  if (plan.stacked) return nameFit(title, innerW, plan.lines, 15, 12);
+  const room = plan.badge ? besideRoom(widthDp, heightDp, toggle) : innerW - (toggle ? TOGGLE + 8 : 0);
+  return nameFit(title, room, plan.lines, 14, 12);
 }
 
 /** Lines a name beside the badge may take: two in cards of two rows when one would cut it, else one. */
@@ -290,7 +305,9 @@ export function tilePlan(widthDp: number, heightDp: number, parts: TileParts): T
   // The state comes first: buttons that would shrink it below 18 dp do not go under it.
   if (fit && full.value < 18) {
     const bare = plan(0);
-    if (bare.value > full.value) return inlinePlan(widthDp, heightDp, parts, innerW, innerH, head.lines) ?? bare;
+    // Buttons that leave under 16 dp for the state do not fit at all: never drawn past the card's foot.
+    const cramped = head.height + GAP + (parts.detail ? 18 : 0) + (parts.progress ? 14 : 0) + BUTTON + GAP + 4 + 16 > innerH;
+    if (bare.value > full.value || cramped) return inlinePlan(widthDp, heightDp, parts, innerW, innerH, head.lines) ?? bare;
   }
   return full;
 }
@@ -321,12 +338,233 @@ function inlinePlan(widthDp: number, heightDp: number, parts: TileParts, innerW:
   return null;
 }
 
+/** The sizes a name (a header's title) comes in, largest first. */
+const NAME_STEPS = [16, 15, 14, 13, 12, 11, 10, 9] as const;
+/** A name's width in em: the big text's estimate widened for the semibold face. */
+const nameEm = (text: string): number => textEm(text) * 1.1;
+
+/** Whether `title` wraps into at most `lines` lines of `roomW` dp at `size` dp, every word whole. */
+function nameFits(title: string, roomW: number, size: number, lines: number): boolean {
+  const space = 0.32 * size;
+  let used = 0;
+  let count = 1;
+  for (const word of title.split(/\s+/).filter(Boolean)) {
+    const width = nameEm(word) * size;
+    if (width > roomW) return false;
+    if (used === 0) used = width;
+    else if (used + space + width <= roomW) used += space + width;
+    else {
+      count++;
+      used = width;
+    }
+  }
+  return count <= lines;
+}
+
+export interface NameFit {
+  /** The name's text size in dp. */
+  size: number;
+  /** Lines it takes (1 to `maxLines`). */
+  lines: number;
+  /** False when even the smallest size left a word too wide or too many lines (the end is then cut). */
+  fits: boolean;
+}
+
+/**
+ * How a name is set in `roomW` dp: wrapped between words, never inside one. It takes the largest size from `max`
+ * down to `min` at which every word fits whole on at most `maxLines` lines (one line before two at the same size).
+ * Where none does, the smallest size with all the lines (the end of the last is cut with an ellipsis).
+ */
+export function nameFit(title: string, roomW: number, maxLines: number, max = 14, min = 10): NameFit {
+  for (const size of NAME_STEPS) {
+    if (size > max || size < min) continue;
+    for (let lines = 1; lines <= maxLines; lines++) if (nameFits(title, roomW, size, lines)) return { size, lines, fits: true };
+  }
+  return { size: Math.min(max, min), lines: maxLines, fits: false };
+}
+
+/**
+ * A name beside a badge in a one-row card: on one line at 12 dp or more, else (when `two` allows) on two lines at
+ * 13 dp or less. Never under 12 dp: a name that still does not fit is cut at its end.
+ */
+export function rowName(title: string, roomW: number, two: boolean, max = 14): NameFit {
+  const one = nameFit(title, roomW, 1, max, 12);
+  if (one.fits || !two) return one;
+  return nameFit(title, roomW, 2, Math.min(max, 13), 12);
+}
+
+export interface SideHeader {
+  /** The name under the badge (and the switch) rather than beside it. */
+  stacked: boolean;
+  /** The badge is shown (false: the name has the card's full width). */
+  badge: boolean;
+  /** The name's lines and size in dp. */
+  lines: number;
+  size: number;
+  /** The header's height in dp. */
+  height: number;
+}
+
+/**
+ * The header of the cards with a body of their own (lists, weather, charts, answers, a dial): beside the badge while
+ * the name fits there on two lines at 12 dp or more, else stacked, the name under the badge at the card's full
+ * width, else (the body of `minBody` dp would not fit under it) the name alone at the full width with no badge.
+ * A name is never set under 12 dp.
+ */
+export function sideHeader(widthDp: number, heightDp: number, title: string, subtitle: boolean, toggle = false, minBody = 0): SideHeader {
+  const cls = sizeClassOf(widthDp, heightDp);
+  const pad = paddingOf(cls);
+  const sub = subtitle ? 16 : 0;
+  const top = toggle ? TARGET : HEADER;
+  const beside = nameFit(title, besideRoom(widthDp, heightDp, toggle), 2, 14, 12);
+  if (beside.fits) {
+    return { stacked: false, badge: true, lines: beside.lines, size: beside.size, height: Math.max(top, beside.lines * TITLE_LINE + sub) };
+  }
+  const under = nameFit(title, widthDp - 2 * pad, 2, 15, 12);
+  const stackedHeight = top + GAP + under.lines * TITLE_LINE + sub;
+  if (heightDp - 2 * pad - stackedHeight - GAP >= minBody) {
+    return { stacked: true, badge: true, lines: under.lines, size: under.size, height: stackedHeight };
+  }
+  const alone = nameFit(title, widthDp - 2 * pad - (toggle ? TOGGLE + 8 : 0), 2, 14, 12);
+  return { stacked: false, badge: false, lines: alone.lines, size: alone.size, height: Math.max(top, alone.lines * TITLE_LINE + sub) };
+}
+
+/** The room beside the badge in a card's header (`lead` is the badge's width). */
+export function besideRoom(widthDp: number, heightDp: number, toggle = false, lead = HEADER): number {
+  return widthDp - 2 * paddingOf(sizeClassOf(widthDp, heightDp)) - lead - 10 - (toggle ? TOGGLE + 8 : 0);
+}
+
+/** The icon in a one-cell widget (a button's is larger) and its smaller size when the cell is short. */
+export const SMALL = { badge: 32, button: 40, compact: 24, name: 12 } as const;
+
+export interface SmallParts {
+  /** The state, or the reason (empty for a button). */
+  value: string;
+  unit: string;
+  /** The name, shown when it has room (empty for none). */
+  title: string;
+  button: boolean;
+}
+
+export interface SmallPlan {
+  /** The state's size in dp. */
+  value: number;
+  /** Lines the state takes. */
+  lines: number;
+  /** Lines of the name under it: 0 when the cell has no room for it. */
+  name: number;
+  /** The icon tile's size in dp. */
+  badge: number;
+}
+
+/**
+ * One cell (about square, as short as 60 dp on some launchers): the icon, the state and the name must fit its height.
+ * Rather than clip, the name takes one line, then the icon shrinks to 24 dp, then the name goes (a tap still opens
+ * the app). The state is the last to give way.
+ */
+export function smallPlan(widthDp: number, heightDp: number, parts: SmallParts): SmallPlan {
+  const innerW = widthDp - 2 * paddingOf('small');
+  const innerH = heightDp - 2 * paddingOf('small');
+  const words = parts.value.split(' ');
+  const hasValue = !parts.button && parts.value !== '';
+  const two = hasValue && words.length > 1 && valueSize(parts.value, parts.unit, innerW, 24, 18, 9) < 13;
+  const lines = two ? 2 : 1;
+  const size = hasValue ? (two ? valueSize(longestWord(words), '', innerW, 16, 14, 9) : valueSize(parts.value, parts.unit, innerW, 24, 18, 9)) : 0;
+  const valueH = hasValue ? GAP - 2 + lines * Math.ceil(size * 1.2) : 0;
+  const wanted = !parts.title ? 0 : parts.button ? 2 : two ? 1 : 2;
+  const badge = parts.button ? SMALL.button : SMALL.badge;
+  // Largest icon first; per icon the name on its wanted lines, then fewer lines only where the name still fits whole
+  // (the smallest icon takes any); the name goes last.
+  const steps: [number, number][] = [];
+  const badges = badge > SMALL.badge ? [badge, SMALL.badge, SMALL.compact] : [badge, SMALL.compact];
+  for (const b of badges) {
+    if (!wanted) {
+      steps.push([b, 0]);
+      continue;
+    }
+    for (let name = wanted; name >= 1; name--) {
+      if (name === wanted || b === SMALL.compact || nameFit(parts.title, innerW, name, 10, 9).fits) steps.push([b, name]);
+    }
+  }
+  if (wanted) steps.push([SMALL.compact, 0]);
+  for (const [b, name] of steps) {
+    if (b + valueH + (name ? GAP - 2 + name * SMALL.name : 0) <= innerH) return { value: size, lines, name, badge: b };
+  }
+  // Even the icon and the state alone are too tall: the state takes what is left under the small icon.
+  const room = Math.max(0, innerH - SMALL.compact - (GAP - 2));
+  return { value: hasValue ? valueSize(parts.value, parts.unit, innerW, room, 18, 9) : 0, lines: 1, name: 0, badge: SMALL.compact };
+}
+
+/** A gauge card (a dial with the state in it) needs a dial at least this wide to read. */
+export const GAUGE_MIN = 60;
+
+/**
+ * The dial's size in a card, from the room left under the header and above the buttons: 0 when it would come out
+ * under `GAUGE_MIN`, and the card draws as a plain tile (the state with its buttons) instead of clipping the buttons.
+ */
+export function gaugeSide(widthDp: number, heightDp: number, title: string, subtitle: boolean, controls: number): number {
+  const cls = sizeClassOf(widthDp, heightDp);
+  const pad = paddingOf(cls);
+  const innerW = widthDp - 2 * pad;
+  const innerH = heightDp - 2 * pad;
+  const side = Math.min(innerW, innerH - sideHeader(widthDp, heightDp, title, subtitle, false, GAUGE_MIN + (controls ? BUTTON + GAP + 4 : 0)).height - GAP - (controls ? BUTTON + GAP + 4 : 0));
+  return side >= GAUGE_MIN ? Math.floor(side) : 0;
+}
+
+/** One forecast day as a row: its height. */
+export const FORECAST_ROW = 30;
+/** A row of forecast days as columns: its height (label, icon, high and low). */
+export const FORECAST_COLUMNS = 92;
+/** The most days or hours a tall card lists. */
+const FORECAST_ROWS_MAX = 7;
+/** Rows are used from this many that fit beside a readable temperature. */
+const FORECAST_ROWS_MIN = 5;
+
+export interface ForecastPlan {
+  /** The temperature's size in dp. */
+  value: number;
+  /** Days side by side under the temperature, or one under another. */
+  mode: 'columns' | 'rows';
+  /** How many days or hours show. */
+  count: number;
+}
+
+/**
+ * A weather card: the header, the temperature, the detail line and the coming days. Cards tall enough for five
+ * rows list the days one under another (up to seven), keeping the temperature large; the rest show them side by side.
+ */
+export function forecastPlan(widthDp: number, heightDp: number, value: string, unit: string, detail: boolean, days: number, head = HEADER): ForecastPlan {
+  const cls = sizeClassOf(widthDp, heightDp);
+  const pad = paddingOf(cls);
+  const innerW = widthDp - 2 * pad;
+  const innerH = heightDp - 2 * pad;
+  const max = cls === 'large' ? 48 : 40;
+  const columns = cls === 'large' ? Math.min(6, Math.floor((innerW + 4) / 44)) : Math.max(2, Math.min(4, Math.floor((innerW + 4) / 34)));
+  const side: ForecastPlan = {
+    value: valueSize(value, unit, innerW, innerH - (head - 2) - 6 - (detail ? 20 : 0) - (days ? FORECAST_COLUMNS : 0), max),
+    mode: 'columns',
+    count: Math.min(days, columns),
+  };
+  if (cls !== 'large' || days < FORECAST_ROWS_MIN) return side;
+  // The header, the temperature, the detail line and the rows, a 6 dp gap between each.
+  const room = innerH - head - GAP - (detail ? 16 + GAP : 0) - GAP;
+  const widest = valueSize(value, unit, innerW, 1000, max, 9);
+  const want = Math.min(days, FORECAST_ROWS_MAX);
+  const rows = (size: number): number => Math.floor((room - Math.ceil(size * 1.3)) / FORECAST_ROW);
+  if (rows(Math.min(widest, 36)) < FORECAST_ROWS_MIN) return side;
+  // The largest temperature that still leaves room for every row wanted, else for as many as fit beside 36 dp.
+  const kept = Math.min(widest, 36);
+  const size = VALUE_STEPS.find((s) => s <= widest && s <= max && s >= kept && rows(s) >= want);
+  if (size !== undefined) return { value: size, mode: 'rows', count: want };
+  return { value: VALUE_STEPS.find((s) => s <= kept) ?? 36, mode: 'rows', count: Math.min(want, rows(kept)) };
+}
+
 /** Rows of a list: how many fit under the header (and above its buttons), and whether a "+n more" line closes it. */
 export const ROW = 48;
 const MORE = 20;
 
-export function listPlan(heightDp: number, rows: number, hasControls: boolean): { shown: number; more: number } {
-  const room = heightDp - 24 - HEADER - GAP - (hasControls ? BUTTON + GAP + 4 : 0);
+export function listPlan(heightDp: number, rows: number, hasControls: boolean, head = HEADER): { shown: number; more: number } {
+  const room = heightDp - 24 - head - GAP - (hasControls ? BUTTON + GAP + 4 : 0);
   const fit = Math.max(0, Math.floor(room / ROW));
   if (rows <= fit) return { shown: rows, more: 0 };
   const shown = Math.max(0, Math.floor((room - MORE) / ROW));

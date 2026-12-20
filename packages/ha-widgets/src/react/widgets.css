@@ -114,13 +114,18 @@
   color: var(--mh-heading, inherit);
 }
 
-/* A name on up to two lines (narrow cards, one cell, buttons). */
+/*
+ * A name on up to two lines (narrow cards, one cell, buttons). It wraps between words only: the renderer sets its
+ * size (`nameFit`) so every word fits whole.
+ */
 .mhw-title-2 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
   line-height: 1.2;
 }
 
@@ -778,6 +783,42 @@
   flex: 1;
   font-size: 12px;
   color: var(--mh-text-muted, #9ca7ba);
+}
+
+/* A tall card's days one under another. */
+.mhw-day-rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+}
+
+.mhw-day-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  font-size: 13px;
+  color: var(--mh-text-muted, #9ca7ba);
+}
+
+.mhw-day-row .mhw-day-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mhw-day-row .mhw-day-rain {
+  min-width: 34px;
+  text-align: right;
+  font-size: 12px;
+}
+
+.mhw-day-row .mhw-day-low,
+.mhw-day-row .mhw-day-high {
+  min-width: 32px;
+  text-align: right;
 }
 
 .mhw-days-inline {

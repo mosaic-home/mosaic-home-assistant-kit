@@ -107,11 +107,14 @@ final class Sizing {
         final boolean stacked;
         final int lines;
         final double height;
+        /** The badge is shown (false: the name has the card's full width). */
+        final boolean badge;
 
-        Header(boolean stacked, int lines, double height) {
+        Header(boolean stacked, int lines, double height, boolean badge) {
             this.stacked = stacked;
             this.lines = lines;
             this.height = height;
+            this.badge = badge;
         }
     }
 
@@ -122,14 +125,27 @@ final class Sizing {
     static Header header(double widthDp, double heightDp, String title, boolean subtitle, boolean toggle, int maxLines) {
         SizeClass size = classOf(widthDp, heightDp);
         double innerW = widthDp - 2 * padding(size);
-        if (size != SizeClass.MEDIUM && size != SizeClass.LARGE) return new Header(false, 1, HEADER);
+        if (size != SizeClass.MEDIUM && size != SizeClass.LARGE) {
+            double room = besideRoom(widthDp, heightDp, toggle, HEADER);
+            if (nameFit(title, room, 1, 14, 12).fits) return new Header(false, 1, HEADER, true);
+            if (subtitle) return new Header(false, 1, HEADER, false);
+            return new Header(false, 2, HEADER, nameFit(title, room, 2, 14, 12).fits);
+        }
         double top = toggle ? TARGET : HEADER;
         if (innerW < 180) {
             int lines = Math.min(maxLines, title.length() * STACKED_CHAR > innerW ? 2 : 1);
-            return new Header(true, lines, top + GAP + lines * TITLE_LINE + (subtitle ? 16 : 0));
+            return new Header(true, lines, top + GAP + lines * TITLE_LINE + (subtitle ? 16 : 0), true);
         }
         int lines = Math.min(maxLines, besideLines(widthDp, heightDp, title, toggle));
-        return new Header(false, lines, Math.max(top, lines * TITLE_LINE + (subtitle ? 16 : 0)));
+        return new Header(false, lines, Math.max(top, lines * TITLE_LINE + (subtitle ? 16 : 0)), true);
+    }
+
+    /** A name set for a header the plan chose: under the badge at the card's width, or beside it (or, badge dropped, alone). */
+    static NameFit headName(double widthDp, double heightDp, String title, boolean toggle, Header plan) {
+        double innerW = widthDp - 2 * padding(classOf(widthDp, heightDp));
+        if (plan.stacked) return nameFit(title, innerW, plan.lines, 15, 12);
+        double room = plan.badge ? besideRoom(widthDp, heightDp, toggle, HEADER) : innerW - (toggle ? TOGGLE + 8 : 0);
+        return nameFit(title, room, plan.lines, 14, 12);
     }
 
     /** Lines a name beside the badge may take: two in cards of two rows when one would cut it, else one. */
@@ -254,7 +270,9 @@ final class Sizing {
         // The state comes first: buttons that would shrink it below 18 dp do not go under it.
         if (fit > 0 && full.value < 18) {
             Tile bare = card(parts, words, innerW, innerH, head, max, 0);
-            if (bare.value > full.value) {
+            // Buttons that leave under 16 dp for the state do not fit at all: never drawn past the card's foot.
+            boolean cramped = head.height + GAP + (parts.detail ? 18 : 0) + (parts.progress ? 14 : 0) + BUTTON + GAP + 4 + 16 > innerH;
+            if (bare.value > full.value || cramped) {
                 Tile inline = inline(widthDp, heightDp, parts, innerW, innerH, head.lines);
                 return inline != null ? inline : bare;
             }
@@ -305,9 +323,238 @@ final class Sizing {
         return new Tile(one, controls, 1, parts.toggle, false, head.lines, false, extra);
     }
 
+    /** The sizes a name (a header's title) comes in, largest first. */
+    private static final int[] NAME_STEPS = {16, 15, 14, 13, 12, 11, 10, 9};
+
+    /** A name's width in em: the big text's estimate widened for the semibold face. */
+    private static double nameEm(String text) {
+        return textEm(text) * 1.1;
+    }
+
+    /** Whether `title` wraps into at most `lines` lines of `roomW` dp at `size` dp, every word whole. */
+    private static boolean nameFits(String title, double roomW, int size, int lines) {
+        double space = 0.32 * size;
+        double used = 0;
+        int count = 1;
+        for (String word : title.split("\\s+")) {
+            if (word.isEmpty()) continue;
+            double width = nameEm(word) * size;
+            if (width > roomW) return false;
+            if (used == 0) used = width;
+            else if (used + space + width <= roomW) used += space + width;
+            else {
+                count++;
+                used = width;
+            }
+        }
+        return count <= lines;
+    }
+
+    /** How a name is set: its size in dp, its lines, and whether every word fit whole (else the end is cut). */
+    static final class NameFit {
+        final int size;
+        final int lines;
+        final boolean fits;
+
+        NameFit(int size, int lines, boolean fits) {
+            this.size = size;
+            this.lines = lines;
+            this.fits = fits;
+        }
+    }
+
+    /**
+     * How a name is set in `roomW` dp: wrapped between words, never inside one. The largest size from `max` down to
+     * `min` at which every word fits whole on at most `maxLines` lines (one line before two at the same size).
+     */
+    static NameFit nameFit(String title, double roomW, int maxLines, int max, int min) {
+        for (int size : NAME_STEPS) {
+            if (size > max || size < min) continue;
+            for (int lines = 1; lines <= maxLines; lines++) if (nameFits(title, roomW, size, lines)) return new NameFit(size, lines, true);
+        }
+        return new NameFit(Math.min(max, min), maxLines, false);
+    }
+
+    static NameFit nameFit(String title, double roomW, int maxLines) {
+        return nameFit(title, roomW, maxLines, 14, 10);
+    }
+
+    /** A name beside a badge in a one-row card: one line at 12 dp or more, else (when `two`) two lines at 13 dp or less; never under 12 dp. */
+    static NameFit rowName(String title, double roomW, boolean two, int max) {
+        NameFit one = nameFit(title, roomW, 1, max, 12);
+        if (one.fits || !two) return one;
+        return nameFit(title, roomW, 2, Math.min(max, 13), 12);
+    }
+
+    /** A header of a card with a body of its own (see sideHeader in sizing.ts). */
+    static final class SideHeader {
+        final boolean stacked;
+        final boolean badge;
+        final int lines;
+        final int size;
+        final double height;
+
+        SideHeader(boolean stacked, boolean badge, int lines, int size, double height) {
+            this.stacked = stacked;
+            this.badge = badge;
+            this.lines = lines;
+            this.size = size;
+            this.height = height;
+        }
+    }
+
+    static SideHeader sideHeader(double widthDp, double heightDp, String title, boolean subtitle, boolean toggle, double minBody) {
+        double pad = padding(classOf(widthDp, heightDp));
+        double sub = subtitle ? 16 : 0;
+        double top = toggle ? TARGET : HEADER;
+        NameFit beside = nameFit(title, besideRoom(widthDp, heightDp, toggle, HEADER), 2, 14, 12);
+        if (beside.fits) return new SideHeader(false, true, beside.lines, beside.size, Math.max(top, beside.lines * TITLE_LINE + sub));
+        NameFit under = nameFit(title, widthDp - 2 * pad, 2, 15, 12);
+        double stackedHeight = top + GAP + under.lines * TITLE_LINE + sub;
+        if (heightDp - 2 * pad - stackedHeight - GAP >= minBody) return new SideHeader(true, true, under.lines, under.size, stackedHeight);
+        NameFit alone = nameFit(title, widthDp - 2 * pad - (toggle ? TOGGLE + 8 : 0), 2, 14, 12);
+        return new SideHeader(false, false, alone.lines, alone.size, Math.max(top, alone.lines * TITLE_LINE + sub));
+    }
+
+    /** The room beside the badge in a card's header (`lead` is the badge's width). */
+    static double besideRoom(double widthDp, double heightDp, boolean toggle, double lead) {
+        return widthDp - 2 * padding(classOf(widthDp, heightDp)) - lead - 10 - (toggle ? TOGGLE + 8 : 0);
+    }
+
+    /** The icon in a one-cell widget (a button's is larger), its smaller size, and a line of its name. */
+    static final double SMALL_BADGE = 32;
+    static final double SMALL_BUTTON = 40;
+    static final double SMALL_COMPACT = 24;
+    static final double SMALL_NAME = 12;
+
+    /** What one cell shows: the state's size and lines, the lines of the name under it and the icon's size. */
+    static final class Small {
+        final int value;
+        final int lines;
+        final int name;
+        final int badge;
+
+        Small(int value, int lines, int name, int badge) {
+            this.value = value;
+            this.lines = lines;
+            this.name = name;
+            this.badge = badge;
+        }
+    }
+
+    /**
+     * One cell (about square, as short as 60 dp on some launchers): the icon, the state and the name must fit its
+     * height. Rather than clip, the name takes one line, then the icon shrinks to 24 dp, then the name goes.
+     */
+    static Small small(double widthDp, double heightDp, String value, String unit, String title, boolean button) {
+        double innerW = widthDp - 2 * padding(SizeClass.SMALL);
+        double innerH = heightDp - 2 * padding(SizeClass.SMALL);
+        String[] words = value.split(" ", -1);
+        boolean hasValue = !button && !value.isEmpty();
+        boolean two = hasValue && words.length > 1 && valueSize(value, unit, innerW, 24, 18, 9) < 13;
+        int lines = two ? 2 : 1;
+        int size = hasValue ? (two ? valueSize(longest(words), "", innerW, 16, 14, 9) : valueSize(value, unit, innerW, 24, 18, 9)) : 0;
+        double valueH = hasValue ? GAP - 2 + lines * Math.ceil(size * 1.2) : 0;
+        int wanted = title.isEmpty() ? 0 : button ? 2 : two ? 1 : 2;
+        double badge = button ? SMALL_BUTTON : SMALL_BADGE;
+        double[] badges = badge > SMALL_BADGE ? new double[] {badge, SMALL_BADGE, SMALL_COMPACT} : new double[] {badge, SMALL_COMPACT};
+        java.util.List<double[]> steps = new java.util.ArrayList<>();
+        for (double b : badges) {
+            if (wanted == 0) {
+                steps.add(new double[] {b, 0});
+                continue;
+            }
+            for (int name = wanted; name >= 1; name--) {
+                if (name == wanted || b == SMALL_COMPACT || nameFit(title, innerW, name, 10, 9).fits) steps.add(new double[] {b, name});
+            }
+        }
+        if (wanted > 0) steps.add(new double[] {SMALL_COMPACT, 0});
+        for (double[] step : steps) {
+            int name = (int) step[1];
+            if (step[0] + valueH + (name > 0 ? GAP - 2 + name * SMALL_NAME : 0) <= innerH) return new Small(size, lines, name, (int) step[0]);
+        }
+        // Even the icon and the state alone are too tall: the state takes what is left under the small icon.
+        double room = Math.max(0, innerH - SMALL_COMPACT - (GAP - 2));
+        return new Small(hasValue ? valueSize(value, unit, innerW, room, 18, 9) : 0, 1, 0, (int) SMALL_COMPACT);
+    }
+
+    /** A gauge card (a dial with the state in it) needs a dial at least this wide to read. */
+    static final double GAUGE_MIN = 60;
+
+    /** The dial's size in a card from the room under the header and above the buttons: 0 under GAUGE_MIN (a plain tile then). */
+    static int gaugeSide(double widthDp, double heightDp, String title, boolean subtitle, int controls) {
+        double pad = padding(classOf(widthDp, heightDp));
+        double innerW = widthDp - 2 * pad;
+        double innerH = heightDp - 2 * pad;
+        double side = Math.min(innerW, innerH - sideHeader(widthDp, heightDp, title, subtitle, false, GAUGE_MIN + (controls > 0 ? BUTTON + GAP + 4 : 0)).height - GAP - (controls > 0 ? BUTTON + GAP + 4 : 0));
+        return side >= GAUGE_MIN ? (int) Math.floor(side) : 0;
+    }
+
+    /** One forecast day as a row, and a row of days as columns: their heights. */
+    static final double FORECAST_ROW = 30;
+    static final double FORECAST_COLUMNS = 92;
+    private static final int FORECAST_ROWS_MAX = 7;
+    private static final int FORECAST_ROWS_MIN = 5;
+
+    /** A weather card's temperature size, whether the days show as rows (else columns) and how many show. */
+    static final class Forecast {
+        final int value;
+        final boolean rows;
+        final int count;
+
+        Forecast(int value, boolean rows, int count) {
+            this.value = value;
+            this.rows = rows;
+            this.count = count;
+        }
+    }
+
+    /**
+     * A weather card: cards tall enough for five rows list the days one under another (up to seven), keeping the
+     * temperature large; the rest show them side by side.
+     */
+    static Forecast forecast(double widthDp, double heightDp, String value, String unit, boolean detail, int days) {
+        return forecast(widthDp, heightDp, value, unit, detail, days, HEADER);
+    }
+
+    static Forecast forecast(double widthDp, double heightDp, String value, String unit, boolean detail, int days, double head) {
+        SizeClass size = classOf(widthDp, heightDp);
+        double pad = padding(size);
+        double innerW = widthDp - 2 * pad;
+        double innerH = heightDp - 2 * pad;
+        double max = size == SizeClass.LARGE ? 48 : 40;
+        int columns = size == SizeClass.LARGE ? Math.min(6, (int) Math.floor((innerW + 4) / 44)) : Math.max(2, Math.min(4, (int) Math.floor((innerW + 4) / 34)));
+        Forecast side = new Forecast(valueSize(value, unit, innerW, innerH - (head - 2) - 6 - (detail ? 20 : 0) - (days > 0 ? FORECAST_COLUMNS : 0), max), false, Math.min(days, columns));
+        if (size != SizeClass.LARGE || days < FORECAST_ROWS_MIN) return side;
+        double room = innerH - head - GAP - (detail ? 16 + GAP : 0) - GAP;
+        int widest = valueSize(value, unit, innerW, 1000, max, 9);
+        int want = Math.min(days, FORECAST_ROWS_MAX);
+        int kept = Math.min(widest, 36);
+        if (forecastRows(room, kept) < FORECAST_ROWS_MIN) return side;
+        for (int step : VALUE_STEPS) {
+            if (step <= widest && step <= max && step >= kept && forecastRows(room, step) >= want) return new Forecast(step, true, want);
+        }
+        int shown = 36;
+        for (int step : VALUE_STEPS) {
+            if (step <= kept) {
+                shown = step;
+                break;
+            }
+        }
+        return new Forecast(shown, true, Math.min(want, forecastRows(room, kept)));
+    }
+
+    private static int forecastRows(double room, int size) {
+        return (int) Math.floor((room - Math.ceil(size * 1.3)) / FORECAST_ROW);
+    }
+
     /** Rows of a list that fit under the header (and above its buttons), and how many a "+n more" line stands for. */
     static int[] list(double heightDp, int rows, boolean hasControls) {
-        double room = heightDp - 24 - HEADER - GAP - (hasControls ? BUTTON + GAP + 4 : 0);
+        return list(heightDp, rows, hasControls, HEADER);
+    }
+
+    static int[] list(double heightDp, int rows, boolean hasControls, double head) {
+        double room = heightDp - 24 - head - GAP - (hasControls ? BUTTON + GAP + 4 : 0);
         int fit = Math.max(0, (int) Math.floor(room / ROW));
         if (rows <= fit) return new int[] {rows, 0};
         int shown = Math.max(0, (int) Math.floor((room - MORE) / ROW));

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { VALUE_STEPS, buildView, buttonsFit, cellDp, gridDp, headerPlan, launcherGrid, listPlan, newConfig, sizeClassOf, tilePlan, valueSize } from '../src/index.ts';
+import { VALUE_STEPS, buildView, buttonsFit, cellDp, forecastPlan, gaugeSide, gridDp, headerPlan, launcherGrid, listPlan, nameFit, newConfig, rowName, sideHeader, sizeClassOf, smallPlan, tilePlan, valueSize } from '../src/index.ts';
 import { iconPath } from '../src/icons.ts';
 import { WidgetView } from '../src/react/index.ts';
 import { detailRoom, peopleGrid, peopleSpacing, rowDetail, type PeopleLevel } from '../src/react/personLayout.ts';
@@ -97,7 +97,8 @@ describe('sizing', () => {
     expect(headerPlan(130, 220, 'Hall', false)).toMatchObject({ stacked: true, lines: 1 });
     expect(headerPlan(181, 336, 'Bedroom Thermostat', false)).toMatchObject({ stacked: true, lines: 2 });
     expect(headerPlan(378, 336, 'Living room ceiling spotlights', true, true)).toMatchObject({ stacked: false, lines: 2, height: 54 });
-    expect(headerPlan(130, 102, 'Living room ceiling spotlights', false).lines).toBe(1);
+    expect(headerPlan(130, 102, 'Living room ceiling spotlights', false)).toMatchObject({ lines: 2, badge: false });
+    expect(headerPlan(130, 102, 'Hall', false)).toMatchObject({ lines: 1, badge: true });
   });
 
   it('splits words over two lines when one line would be small', () => {
@@ -133,7 +134,7 @@ describe('sizing', () => {
           expect(buttonsFit(n(1), n(2))).toBe(n(3));
           break;
         case 'header':
-          expect(headerPlan(n(1), n(2), f[3]!, bool(f[4]), bool(f[5]))).toEqual({ stacked: bool(f[6]), lines: n(7), height: n(8) });
+          expect((({ stacked, lines, height }) => ({ stacked, lines, height }))(headerPlan(n(1), n(2), f[3]!, bool(f[4]), bool(f[5])))).toEqual({ stacked: bool(f[6]), lines: n(7), height: n(8) });
           break;
         case 'tile':
           expect(
@@ -146,6 +147,42 @@ describe('sizing', () => {
         case 'extra': {
           const t = tilePlan(n(1), n(2), { title: 'Energy', subtitle: false, value: f[3]!, unit: f[4]!, detail: true, progress: bool(f[5]), extra: n(6), controls: 0, toggle: false });
           expect(`${t.value}|${t.extra}`).toBe(`${f[7]}|${f[8]}`);
+          break;
+        }
+        case 'name': {
+          const fit = nameFit(f[1]!, n(2), n(3), n(4), n(5));
+          expect(`${fit.size}|${fit.lines}|${fit.fits}`).toBe(`${f[6]}|${f[7]}|${f[8]}`);
+          break;
+        }
+        case 'rowname': {
+          const fit = rowName(f[1]!, n(2), bool(f[3]), n(4));
+          expect(`${fit.size}|${fit.lines}|${fit.fits}`).toBe(`${f[5]}|${f[6]}|${f[7]}`);
+          break;
+        }
+        case 'small': {
+          const s = smallPlan(n(1), n(2), { value: f[3]!, unit: f[4]!, title: f[5]!, button: bool(f[6]) });
+          expect(`${s.value}|${s.lines}|${s.name}|${s.badge}`).toBe(`${f[7]}|${f[8]}|${f[9]}|${f[10]}`);
+          break;
+        }
+        case 'side': {
+          const h = sideHeader(n(1), n(2), f[3]!, bool(f[4]), bool(f[5]), n(6));
+          expect(`${h.stacked}|${h.badge}|${h.lines}|${h.size}|${Math.round(h.height)}`).toBe(f.slice(7, 12).join('|'));
+          break;
+        }
+        case 'listhead':
+          expect(listPlan(n(1), n(2), bool(f[3]), n(4))).toEqual({ shown: n(5), more: n(6) });
+          break;
+        case 'forecasthead': {
+          const c = forecastPlan(n(1), n(2), f[3]!, f[4]!, bool(f[5]), n(6), n(7));
+          expect(`${c.value}|${c.mode}|${c.count}`).toBe(`${f[8]}|${f[9]}|${f[10]}`);
+          break;
+        }
+        case 'gauge':
+          expect(gaugeSide(n(1), n(2), f[3]!, bool(f[4]), n(5))).toBe(n(6));
+          break;
+        case 'forecast': {
+          const c = forecastPlan(n(1), n(2), f[3]!, f[4]!, bool(f[5]), n(6));
+          expect(`${c.value}|${c.mode}|${c.count}`).toBe(`${f[7]}|${f[8]}|${f[9]}`);
           break;
         }
         case 'people': {
@@ -199,7 +236,7 @@ describe('React renderer at phone sizes', () => {
     expect(html).toContain('mhw-tall');
     expect(html).toMatch(/mhw-badge[^>]*width:40px/);
     expect(html).toMatch(/mhw-number[^>]*font-size:18px[^>]*>On</);
-    expect(html).toMatch(/mhw-title mhw-title-2">Coffee machine<.*role="switch"/);
+    expect(html).toMatch(/mhw-title mhw-title-2"[^>]*>Coffee machine<.*role="switch"/);
   });
 
   it('keeps a 2×1 light’s buttons, on one row with its state, and the bar under them', () => {
@@ -211,12 +248,55 @@ describe('React renderer at phone sizes', () => {
     expect(html).toContain('mhw-progress is-thin');
   });
 
-  it('gives a long name two lines in a wide card', () => {
+  it("sets a long name whole in a wide card, wrapping only between words", () => {
     const lamp = state('light.ceiling', 'on', { friendly_name: 'Living room ceiling spotlights', brightness: 128, supported_color_modes: ['brightness'] });
     const html = renderToStaticMarkup(
       createElement(WidgetView, { view: buildView(config('light', ['light.ceiling']), { states: { 'light.ceiling': lamp } }, context), size: { width: 4, height: 2 }, dp: { width: 378, height: 336 }, icon: iconPath }),
     );
-    expect(html).toContain('mhw-title mhw-title-2">Living room ceiling spotlights<');
+    expect(html).toMatch(/mhw-title[^>]*>Living room ceiling spotlights</);
+  });
+
+  it('lists a tall weather card’s days one under another, and a low one side by side', () => {
+    const sky = state('weather.home', 'sunny', { friendly_name: 'Home', temperature: 21.6, temperature_unit: '°C', humidity: 90 });
+    const forecast = { 'weather.home': { forecast: Array.from({ length: 7 }, (_, i) => ({ datetime: new Date(Date.UTC(2026, 3, 15 + i)).toISOString(), condition: 'sunny', temperature: 12 + i, templow: 3 + i })) } };
+    const drawAt = (width: number, height: number) =>
+      renderToStaticMarkup(
+        createElement(WidgetView, { view: buildView(config('weather', ['weather.home']), { states: { 'weather.home': sky }, responses: { forecast } }, context), size: { width: 4, height: 2 }, dp: { width, height }, icon: iconPath }),
+      );
+    const tall = drawAt(378, 336);
+    expect(tall).toContain('mhw-day-rows');
+    expect(tall.match(/class="mhw-day-row"/g)).toHaveLength(6);
+    const low = drawAt(276, 220);
+    expect(low).toContain('mhw-days"');
+    expect(low).not.toContain('mhw-day-rows');
+  });
+
+  it('draws a thermostat’s dial only where the buttons fit under it', () => {
+    const heat = state('climate.hall', 'heat', { friendly_name: 'Hall', temperature: 20, current_temperature: 21, hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: 0.5 });
+    const drawAt = (width: number, height: number) =>
+      renderToStaticMarkup(
+        createElement(WidgetView, { view: buildView(config('thermostat', ['climate.hall']), { states: { 'climate.hall': heat } }, context), size: { width: 3, height: 2 }, dp: { width, height }, icon: iconPath }),
+      );
+    expect(drawAt(276, 220)).toContain('mhw-dial');
+    const roomy = drawAt(203, 220);
+    expect(roomy).toContain('mhw-dial');
+    expect(roomy).toContain('mhw-control');
+    const bare = drawAt(181, 160);
+    expect(bare).toContain('mhw-dial');
+    expect(bare).not.toContain('mhw-control');
+    const low = drawAt(276, 160);
+    expect(low).not.toContain('mhw-dial');
+    expect(low).toContain('mhw-control');
+  });
+
+  it('drops a one-cell widget’s name rather than clipping it on a short cell', () => {
+    const lamp = state('light.desk', 'on', { friendly_name: 'Desk lamp', brightness: 255, supported_color_modes: ['brightness'] });
+    const drawAt = (height: number) =>
+      renderToStaticMarkup(
+        createElement(WidgetView, { view: buildView(config('light', ['light.desk']), { states: { 'light.desk': lamp } }, context), size: { width: 1, height: 1 }, dp: { width: 62, height }, icon: iconPath }),
+      );
+    expect(drawAt(110)).toContain('Desk lamp');
+    expect(drawAt(66)).not.toContain('Desk lamp');
   });
 
   it('says a device is unavailable in the big text, not a faint footnote', () => {

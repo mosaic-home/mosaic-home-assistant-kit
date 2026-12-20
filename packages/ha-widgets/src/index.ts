@@ -6,4 +6,4 @@ export { agoText, clockSinceText, durationText, numberText, parseTime, percentTe
 export { seriesOf } from './widgets/values.ts';
 export { BLOCK_LABELS, BLOCKS, STARTERS, blockSource, blocksView, cleanError, errorBlock, listenersFor, parseBlocks, starterConfig, templateKey, textColor, usedBlocks, wrapBlocks, type BlockId, type BlockRange, type Starter, type StarterEntity, type Wrapped } from './widgets/template.ts';
 export { inline, plainText, textBlocks } from './markdown.ts';
-export { besideLines, buttonsFit, cellDp, gridDp, headerPlan, launcherGrid, listPlan, sizeClassOf, tilePlan, valueSize, VALUE_STEPS, type GridAxis, type HeaderPlan, type LauncherGrid, type SizeClass, type TileParts, type TilePlan } from './sizing.ts';
+export { besideLines, besideRoom, buttonsFit, cellDp, forecastPlan, gaugeSide, gridDp, headerPlan, launcherGrid, listPlan, nameFit, rowName, sideHeader, sizeClassOf, smallPlan, tilePlan, valueSize, GAUGE_MIN, VALUE_STEPS, type ForecastPlan, type GridAxis, type HeaderPlan, type LauncherGrid, type NameFit, type SizeClass, type SideHeader, type SmallPlan, type TileParts, type TilePlan } from './sizing.ts';

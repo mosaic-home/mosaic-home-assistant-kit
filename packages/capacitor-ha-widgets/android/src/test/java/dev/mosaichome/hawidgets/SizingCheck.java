@@ -77,6 +77,52 @@ public final class SizingCheck {
                     want = f[7] + "|" + f[8];
                     break;
                 }
+                case "name": {
+                    Sizing.NameFit n = Sizing.nameFit(f[1], d(f[2]), i(f[3]), i(f[4]), i(f[5]));
+                    got = n.size + "|" + n.lines + "|" + n.fits;
+                    want = f[6] + "|" + f[7] + "|" + f[8];
+                    break;
+                }
+                case "rowname": {
+                    Sizing.NameFit n = Sizing.rowName(f[1], d(f[2]), b(f[3]), i(f[4]));
+                    got = n.size + "|" + n.lines + "|" + n.fits;
+                    want = f[5] + "|" + f[6] + "|" + f[7];
+                    break;
+                }
+                case "small": {
+                    Sizing.Small s = Sizing.small(d(f[1]), d(f[2]), f[3], f[4], f[5], b(f[6]));
+                    got = s.value + "|" + s.lines + "|" + s.name + "|" + s.badge;
+                    want = f[7] + "|" + f[8] + "|" + f[9] + "|" + f[10];
+                    break;
+                }
+                case "side": {
+                    Sizing.SideHeader h = Sizing.sideHeader(d(f[1]), d(f[2]), f[3], b(f[4]), b(f[5]), d(f[6]));
+                    got = h.stacked + "|" + h.badge + "|" + h.lines + "|" + h.size + "|" + (int) Math.round(h.height);
+                    want = f[7] + "|" + f[8] + "|" + f[9] + "|" + f[10] + "|" + f[11];
+                    break;
+                }
+                case "listhead": {
+                    int[] l = Sizing.list(d(f[1]), i(f[2]), b(f[3]), d(f[4]));
+                    got = l[0] + "|" + l[1];
+                    want = f[5] + "|" + f[6];
+                    break;
+                }
+                case "forecasthead": {
+                    Sizing.Forecast c = Sizing.forecast(d(f[1]), d(f[2]), f[3], f[4], b(f[5]), i(f[6]), d(f[7]));
+                    got = c.value + "|" + (c.rows ? "rows" : "columns") + "|" + c.count;
+                    want = f[8] + "|" + f[9] + "|" + f[10];
+                    break;
+                }
+                case "gauge":
+                    got = String.valueOf(Sizing.gaugeSide(d(f[1]), d(f[2]), f[3], b(f[4]), i(f[5])));
+                    want = f[6];
+                    break;
+                case "forecast": {
+                    Sizing.Forecast c = Sizing.forecast(d(f[1]), d(f[2]), f[3], f[4], b(f[5]), i(f[6]));
+                    got = c.value + "|" + (c.rows ? "rows" : "columns") + "|" + c.count;
+                    want = f[7] + "|" + f[8] + "|" + f[9];
+                    break;
+                }
                 case "people": {
                     PersonLayout.Grid g = PersonLayout.grid(i(f[1]), (float) d(f[2]), (float) d(f[3]), b(f[4]));
                     String[] levels = {"stack", "brief", "named", "full"};
