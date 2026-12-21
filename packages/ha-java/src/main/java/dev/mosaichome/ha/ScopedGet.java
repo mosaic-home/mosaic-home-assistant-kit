@@ -12,15 +12,15 @@ import java.net.URL;
  * followed by hand, so the token is decided again for every hop and never reaches another host.
  * Pure Java (no Android classes), so it runs on a plain JVM.
  */
-final class ScopedGet {
+public final class ScopedGet {
 
     static final int MAX_HOPS = 4;
 
-    static final class Result {
-        final int status;
-        final byte[] bytes;
+    public static final class Result {
+        public final int status;
+        public final byte[] bytes;
         /** Whether the answering hop got the token (only the person's own Home Assistant does). */
-        final boolean tokenSent;
+        public final boolean tokenSent;
 
         Result(int status, byte[] bytes, boolean tokenSent) {
             this.status = status;
@@ -31,7 +31,7 @@ final class ScopedGet {
 
     private ScopedGet() {}
 
-    static Result get(String baseUrl, String token, String url, int timeoutMs) throws IOException {
+    public static Result get(String baseUrl, String token, String url, int timeoutMs) throws IOException {
         String current = url;
         for (int hop = 0; hop <= MAX_HOPS; hop++) {
             HttpURLConnection connection = (HttpURLConnection) new URL(current).openConnection();

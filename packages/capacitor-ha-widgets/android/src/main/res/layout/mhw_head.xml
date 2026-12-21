@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icon badge, title and subtitle, and the main switch. -->
+<!-- Icon badge, title and subtitle, and the main switch. The gap belongs to the badge and the face, so it goes with them. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -11,6 +11,7 @@
         android:id="@+id/mhw_face"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
         android:contentDescription="@null"
         android:visibility="gone" />
 
@@ -18,7 +19,8 @@
     <FrameLayout
         android:id="@+id/mhw_badge"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp">
 
         <ImageView
             android:id="@+id/mhw_badge_bg"
@@ -37,7 +39,6 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
         android:layout_weight="1"
         android:orientation="vertical">
 

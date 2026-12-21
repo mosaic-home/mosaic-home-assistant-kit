@@ -57,6 +57,16 @@ public class RefreshWorker extends Worker {
         WorkManager.getInstance(context).enqueueUniqueWork(NOW + "-at-" + widgetId, ExistingWorkPolicy.REPLACE, request);
     }
 
+    /** Refreshes the given widgets (null: all) once, late after a tap; a newer tap's late refresh replaces it. */
+    static void late(Context context, int[] ids, long delayMs) {
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(RefreshWorker.class)
+                .setConstraints(online())
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .setInputData(new Data.Builder().putIntArray("ids", ids == null ? new int[0] : ids).build())
+                .build();
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW + "-late", ExistingWorkPolicy.REPLACE, request);
+    }
+
     /** Keeps the background schedule in line with the chosen interval and whether any widget is placed. */
     static void schedule(Context context) {
         int minutes = WidgetStore.interval(context);

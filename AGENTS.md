@@ -25,6 +25,8 @@ ESPHome, permissive dependencies only, no licence paperwork files) apply here in
   Android files are out of date with the catalogue (run `npm run build` to rewrite them).
 - Tests: `packages/ha-client/test/unit` and `packages/ha-widgets/test`. A new widget type or behaviour gets a
   test in `packages/ha-widgets/test/widgets.test.ts`.
+- `packages/ha-java` stays plain Java: no Android or Capacitor imports. `capacitor-home-assistant` compiles its sources in, so
+  an app never adds both. Its checks: `npm run test:java` (JDK 17).
 - The Java code has no build of its own here; it is compiled by an app that installs the packages (for example the
   widgets app, after `npx cap sync android`). Build one after changing Java.
 
@@ -59,6 +61,10 @@ ESPHome, permissive dependencies only, no licence paperwork files) apply here in
    `npm update @mosaic-home/cards` in the app (`npm install` keeps the old copy of a same-version tarball) and check
    that its lockfile `integrity` equals the one `npm pack` printed.
 
+- The size a launcher reports is the size it draws, before Android 12 too: never subtract padding. A gap beside a part
+  that can be hidden belongs to that part's margin, or it stays behind when the part goes.
+- A tap's broadcast must end within Android's 10 s (`TapBurst.HOLD_MS`); later work goes to `RefreshWorker`.
+
 ## The View contract
 
 `packages/ha-widgets/src/view.ts` is the contract between the widget logic and the two renderers: the React
@@ -78,4 +84,4 @@ compatible with what `Engine.java` sends and expects.
 - Multi-line edits from shell heredocs mangle backslashes; use the file tools.
 - In a fresh checkout run `npm run build` before `npm run check`: some Android files are generated, not committed.
 - A new version can take several minutes to show on npm after publishing. Wait and install again; don't republish.
-- Commit finished work once `npm run check` passes: exact paths, never `git add -A`; no pushing.
+- Never commit or push unless the owner himself asks for that one (workspace AGENTS.md, first rule).

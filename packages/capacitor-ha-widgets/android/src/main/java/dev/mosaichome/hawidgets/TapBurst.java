@@ -3,11 +3,19 @@ package dev.mosaichome.hawidgets;
 /**
  * When to refresh after a tap on a widget: at once, then 2 s and 10 s later for devices that report
  * their new state late. A new tap starts a new burst and the earlier one's remaining refreshes are
- * dropped (the new burst covers them). Pure Java (no Android classes), so it runs on a plain JVM.
+ * dropped (the new burst covers them). The first two run while the tap's broadcast is held open; the late
+ * one is background work, because Android gives a tap's broadcast 10 s before it reports the app as not
+ * responding. Pure Java (no Android classes), so it runs on a plain JVM.
  */
 final class TapBurst {
 
-    static final long[] DELAYS_MS = {0, 2_000, 10_000};
+    static final long[] DELAYS_MS = {0, 2_000};
+
+    /** The late refresh, after the tap. */
+    static final long LATE_MS = 10_000;
+
+    /** The longest a tap's broadcast is held, whatever its work (a slow server, an assistant's answer) still does. */
+    static final long HOLD_MS = 8_000;
 
     private int generation;
 

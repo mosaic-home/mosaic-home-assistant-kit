@@ -1,7 +1,8 @@
 # Architecture
 
-Four packages. Two are plain TypeScript (`ha-client`, `ha-widgets`); two are Capacitor plugins with an Android
-library inside (`capacitor-home-assistant`, `capacitor-ha-widgets`). All data travels between the phone and the
+Two kinds of package are used here: plain TypeScript (`ha-client`, `ha-widgets`) and Capacitor plugins with an Android library
+inside (`capacitor-home-assistant`, `capacitor-ha-widgets`). `ha-java` holds the plain Java that also serves an Android app
+without Capacitor; `capacitor-home-assistant` compiles it in. All data travels between the phone and the
 person's own Home Assistant.
 
 ```
@@ -62,6 +63,8 @@ way (other roads, lines or departure) and takes at most 10 minutes or half the m
 - **Native REST.** `HaRest` is what native code uses without the WebView: it picks the first address that
   answers, refreshes the access token when it is due and writes it back to `SecureStore`, and reads states,
   history and camera images, calls services (with or without a response) and asks the conversation agent.
+- **Shared Java.** The WebSocket client and the rules for tokens and sign-ins are in `ha-java`, in the same Java package. The
+  Gradle build looks for it in `node_modules`, from this package upwards.
 - **Discovery.** mDNS for `_home-assistant._tcp`, reported to JavaScript as servers are found.
 
 ## ha-widgets
@@ -134,6 +137,8 @@ spell, then at most every 2 s). Two sources feed it:
 
 A service tap refreshes the widgets showing the entity it names at once, then 2 s and 10 s later (`TapBurst`; a new
 tap replaces the rest of the previous burst). While the live connection is up only the first refresh runs.
+Android reports an app as not responding when a tap's broadcast is held for 10 s, so it is let go after 8 s at the
+latest, whatever is still running, and the 10 s refresh is background work (`RefreshWorker.late`).
 
 ### Taps
 

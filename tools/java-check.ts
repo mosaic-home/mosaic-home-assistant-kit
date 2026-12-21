@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const packages = join(import.meta.dirname, '..', 'packages');
-const ha = join(packages, 'capacitor-home-assistant', 'android', 'src');
+const ha = join(packages, 'ha-java', 'src');
 const haPkg = join('dev', 'mosaichome', 'ha');
 const widgets = join(packages, 'capacitor-ha-widgets', 'android', 'src');
 const widgetsPkg = join('dev', 'mosaichome', 'hawidgets');

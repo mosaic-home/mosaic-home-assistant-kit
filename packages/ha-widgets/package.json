@@ -1,6 +1,6 @@
 {
   "name": "@mosaic-home/ha-widgets",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Home Assistant widgets written once: what each widget fetches, shows and does, for React cards and Android home-screen widgets alike.",
   "license": "Apache-2.0",
   "type": "module",

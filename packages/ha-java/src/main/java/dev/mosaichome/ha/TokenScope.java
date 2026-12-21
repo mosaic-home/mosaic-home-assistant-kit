@@ -10,7 +10,7 @@ import java.util.Locale;
  * Android classes), so it runs on a plain JVM. The TypeScript twin is {@code isWithinBase} in
  * {@code @mosaic-home/ha-client}; keep both and their cases in step.
  */
-final class TokenScope {
+public final class TokenScope {
 
     private TokenScope() {}
 
@@ -19,7 +19,7 @@ final class TokenScope {
      * on the base, an absolute or scheme-relative URL keeps its own host. Null when it cannot be resolved
      * or is not http(s).
      */
-    static String resolve(String baseUrl, String pathOrUrl) {
+    public static String resolve(String baseUrl, String pathOrUrl) {
         if (baseUrl == null || baseUrl.isEmpty() || pathOrUrl == null || pathOrUrl.isEmpty()) return null;
         try {
             URL resolved = new URL(new URL(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/"), pathOrUrl);
@@ -36,7 +36,7 @@ final class TokenScope {
      * whole host, case-insensitively, never a prefix) and effective port, no user info, and a path under the
      * base path. Anything that does not parse cleanly is refused.
      */
-    static boolean isWithinBase(String baseUrl, String url) {
+    public static boolean isWithinBase(String baseUrl, String url) {
         if (baseUrl == null || url == null) return false;
         try {
             URI base = new URI(baseUrl).normalize();
@@ -71,7 +71,7 @@ final class TokenScope {
      * {@code <base path>/api/websocket}. Null for anything but a plain http(s) base (user info, a query or a
      * fragment, another scheme), so the token sent on that socket only ever reaches the base itself.
      */
-    static String webSocketUrl(String baseUrl) {
+    public static String webSocketUrl(String baseUrl) {
         if (baseUrl == null) return null;
         try {
             URI base = new URI(baseUrl).normalize();
@@ -93,7 +93,7 @@ final class TokenScope {
      * and reconnects on every network change (live updates): an https address, when the account has one and it
      * answers, carries the token encrypted instead of in clear text over a local http address.
      */
-    static String[] secureFirst(String[] urls) {
+    public static String[] secureFirst(String[] urls) {
         String[] out = new String[urls.length];
         int n = 0;
         for (String url : urls) if (isHttps(url)) out[n++] = url;

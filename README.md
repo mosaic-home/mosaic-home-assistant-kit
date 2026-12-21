@@ -14,6 +14,7 @@ pointed at.
 |---|---|
 | [`@mosaic-home/ha-client`](packages/ha-client) | UI-free Home Assistant client: OAuth, WebSocket, REST, Assist |
 | [`@mosaic-home/cards`](packages/cards) | Turns Assist tool results into typed reply cards (forecast, media, timeline, travel, map and more), independent of any UI |
+| [`@mosaic-home/ha-java`](packages/ha-java) | Plain Java for Android apps without Capacitor (a watch, say): WebSocket client, token rules |
 | [`@mosaic-home/capacitor-home-assistant`](packages/capacitor-home-assistant) | Capacitor plugin: login page, Keystore token storage, mDNS discovery, native HTTP |
 | [`@mosaic-home/ha-widgets`](packages/ha-widgets) | Widget logic written once, with a React renderer |
 | [`@mosaic-home/capacitor-ha-widgets`](packages/capacitor-ha-widgets) | Capacitor plugin: the same widgets on the Android home screen |
@@ -102,7 +103,7 @@ Packages are published from a maintainer's own machine, never from CI.
    bypass two-factor authentication in January 2027; after that, publish with a second factor or through npm's
    staged publishing.
 
-The release script builds and checks everything, then publishes in dependency order (`ha-client`, `cards`,
+The release script builds and checks everything, then publishes in dependency order (`ha-client`, `cards`, `ha-java`,
 `capacitor-home-assistant`, `ha-widgets`, `capacitor-ha-widgets`). It skips any version already on npm, so it can
 be run again after a failure.
 

@@ -18,8 +18,18 @@ buildscript {
 
 apply plugin: 'com.android.library'
 
+// The plain Java in @mosaic-home/ha-java is compiled into this library. npm puts that package in this one's own
+// node_modules or in one further up.
+def haJava = null
+for (def dir = projectDir.parentFile; dir != null && haJava == null; dir = dir.parentFile) {
+    def sources = new File(dir, 'node_modules/@mosaic-home/ha-java/src/main/java')
+    if (sources.isDirectory()) haJava = sources
+}
+if (haJava == null) throw new GradleException('@mosaic-home/ha-java is not installed: run npm install')
+
 android {
     namespace = "dev.mosaichome.ha"
+    sourceSets.main.java.srcDir haJava
     compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
     defaultConfig {
         minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26

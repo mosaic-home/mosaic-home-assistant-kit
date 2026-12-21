@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import dev.mosaichome.ha.HaRest;
 
@@ -28,7 +29,13 @@ public class ActionReceiver extends BroadcastReceiver {
         String raw = intent.getStringExtra(Renderer.EXTRA_ACTION);
         if (widgetId == -1 || raw == null) return;
         Context app = context.getApplicationContext();
-        PendingResult pending = goAsync();
+        PendingResult result = goAsync();
+        // Finished once: by the work, or by the clock when the work takes longer than Android allows a broadcast.
+        AtomicBoolean finished = new AtomicBoolean();
+        Runnable finish = () -> {
+            if (finished.compareAndSet(false, true)) result.finish();
+        };
+        LiveUpdates.TIMER.schedule(finish, TapBurst.HOLD_MS, TimeUnit.MILLISECONDS);
         // A tap on a widget may start the live-mode service again (Android allows it from a widget).
         LiveService.sync(app);
         Refresher.EXECUTOR.execute(() -> {
@@ -36,14 +43,14 @@ public class ActionReceiver extends BroadcastReceiver {
             try {
                 JSONObject action = new JSONObject(raw);
                 if ("service".equals(action.optString("kind"))) {
-                    handedOn = callService(app, widgetId, action, pending);
+                    handedOn = callService(app, widgetId, action, finish);
                 } else {
                     run(app, widgetId, action);
                 }
             } catch (Exception ignored) {
                 // A bad action does nothing.
             } finally {
-                if (!handedOn) pending.finish();
+                if (!handedOn) finish.run();
             }
         });
     }
@@ -70,9 +77,9 @@ public class ActionReceiver extends BroadcastReceiver {
 
     /**
      * Calls the service, then refreshes the widgets it touches at once, 2 s and 10 s later (devices that
-     * report late). True when the burst took over `pending`, which it finishes after its last refresh.
+     * report late). True when the burst took over `finish`, which it runs after its last held refresh.
      */
-    private static boolean callService(Context context, int widgetId, JSONObject action, PendingResult pending) {
+    private static boolean callService(Context context, int widgetId, JSONObject action, Runnable finish) {
         JSONObject data = action.optJSONObject("data");
         try {
             HaRest.callService(connect(context), action.getString("domain"), action.getString("service"), data);
@@ -91,9 +98,12 @@ public class ActionReceiver extends BroadcastReceiver {
                 try {
                     // While the live connection is up, it redraws late reports itself: only the first refresh runs.
                     boolean first = step == steps[0];
-                    if (BURST.isCurrent(step) && (first || !LiveService.isConnected())) Refresher.refresh(context, targets);
+                    if (BURST.isCurrent(step) && (first || !LiveService.isConnected())) {
+                        if (last) RefreshWorker.late(context, targets, TapBurst.LATE_MS - TapBurst.DELAYS_MS[TapBurst.DELAYS_MS.length - 1]);
+                        Refresher.refresh(context, targets);
+                    }
                 } finally {
-                    if (last) pending.finish();
+                    if (last) finish.run();
                 }
             }), delay, TimeUnit.MILLISECONDS);
         }

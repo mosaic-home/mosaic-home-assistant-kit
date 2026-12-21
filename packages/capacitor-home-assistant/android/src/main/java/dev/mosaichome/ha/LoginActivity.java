@@ -158,10 +158,12 @@ public class LoginActivity extends Activity {
             @Override
             public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel();
-                fail("This Home Assistant's certificate is not trusted by this phone. Install the certificate on the phone, or use its http address on your home network.");
+                fail("This Home Assistant's certificate is not trusted by this device. Install the certificate on it, or use its http address on your home network.");
             }
         });
         web.loadUrl(url);
+        // With a remote or a keyboard the page is the start, not the cancel button above it.
+        web.requestFocus();
     }
 
     private boolean isRedirect(String url) {

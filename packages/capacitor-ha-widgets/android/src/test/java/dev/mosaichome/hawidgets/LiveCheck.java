@@ -146,17 +146,18 @@ public final class LiveCheck {
     }
 
     private static void burstCases() {
-        check("burst delays are 0, 2 and 10 s", Arrays.equals(TapBurst.DELAYS_MS, new long[] {0, 2_000, 10_000}));
+        check("held refreshes are at 0 and 2 s, the late one at 10 s", Arrays.equals(TapBurst.DELAYS_MS, new long[] {0, 2_000}) && TapBurst.LATE_MS == 10_000);
+        check("a tap's broadcast ends well inside Android's 10 s, after its held refreshes", TapBurst.HOLD_MS <= 8_000 && TapBurst.DELAYS_MS[TapBurst.DELAYS_MS.length - 1] < TapBurst.HOLD_MS);
         TapBurst burst = new TapBurst();
         TapBurst.Step[] first = burst.tap(1_000);
-        check("a tap plans three refreshes", first.length == 3 && first[0].at == 1_000 && first[1].at == 3_000 && first[2].at == 11_000);
-        check("a lone burst's refreshes are all current", burst.isCurrent(first[0]) && burst.isCurrent(first[1]) && burst.isCurrent(first[2]));
-        check("the last step is known", TapBurst.isLast(first, first[2]) && !TapBurst.isLast(first, first[1]));
+        check("a tap plans two held refreshes", first.length == 2 && first[0].at == 1_000 && first[1].at == 3_000);
+        check("a lone burst's refreshes are all current", burst.isCurrent(first[0]) && burst.isCurrent(first[1]));
+        check("the last step is known", TapBurst.isLast(first, first[1]) && !TapBurst.isLast(first, first[0]));
         TapBurst.Step[] second = burst.tap(2_500);
-        check("a second tap plans from its own time", second[0].at == 2_500 && second[1].at == 4_500 && second[2].at == 12_500);
-        check("a second tap drops the first burst's remaining refreshes", !burst.isCurrent(first[1]) && !burst.isCurrent(first[2]));
-        check("the second burst is current", burst.isCurrent(second[1]) && burst.isCurrent(second[2]));
-        check("the new burst's last refresh is the latest of all", second[2].at > first[2].at);
+        check("a second tap plans from its own time", second[0].at == 2_500 && second[1].at == 4_500);
+        check("a second tap drops the first burst's remaining refreshes", !burst.isCurrent(first[1]));
+        check("the second burst is current", burst.isCurrent(second[1]));
+        check("the new burst's last refresh is the latest of all", second[1].at > first[1].at);
         check("isLast of an empty plan", !TapBurst.isLast(new TapBurst.Step[0], second[0]));
     }
 

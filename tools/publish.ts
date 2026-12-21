@@ -14,7 +14,7 @@ const root = resolve(import.meta.dirname, '..');
 const dry = process.argv.includes('--dry');
 const windows = process.platform === 'win32';
 /** Dependencies before the packages that use them. */
-const ORDER = ['ha-client', 'cards', 'capacitor-home-assistant', 'ha-widgets', 'capacitor-ha-widgets'];
+const ORDER = ['ha-client', 'cards', 'ha-java', 'capacitor-home-assistant', 'ha-widgets', 'capacitor-ha-widgets'];
 
 function npm(args: string[], cwd: string): void {
   const result = spawnSync('npm', args, { cwd, stdio: 'inherit', shell: windows });
