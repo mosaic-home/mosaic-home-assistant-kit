@@ -453,6 +453,7 @@ final class Sizing {
     static final double SMALL_BUTTON = 40;
     static final double SMALL_COMPACT = 24;
     static final double SMALL_NAME = 12;
+    static final double SMALL_AGE = 12;
 
     /** What one cell shows: the state's size and lines, the lines of the name under it and the icon's size. */
     static final class Small {
@@ -460,12 +461,15 @@ final class Sizing {
         final int lines;
         final int name;
         final int badge;
+        /** Whether the line for when the content was last updated fits (never when it was not asked for). */
+        final boolean age;
 
-        Small(int value, int lines, int name, int badge) {
+        Small(int value, int lines, int name, int badge, boolean age) {
             this.value = value;
             this.lines = lines;
             this.name = name;
             this.badge = badge;
+            this.age = age;
         }
     }
 
@@ -474,6 +478,11 @@ final class Sizing {
      * height. Rather than clip, the name takes one line, then the icon shrinks to 24 dp, then the name goes.
      */
     static Small small(double widthDp, double heightDp, String value, String unit, String title, boolean button) {
+        return small(widthDp, heightDp, value, unit, title, button, false);
+    }
+
+    /** As above; with `age`, a line for when the content was last updated sits under the state, before the name's second line. */
+    static Small small(double widthDp, double heightDp, String value, String unit, String title, boolean button, boolean age) {
         double innerW = widthDp - 2 * padding(SizeClass.SMALL);
         double innerH = heightDp - 2 * padding(SizeClass.SMALL);
         String[] words = value.split(" ", -1);
@@ -481,7 +490,8 @@ final class Sizing {
         boolean two = hasValue && words.length > 1 && valueSize(value, unit, innerW, 24, 18, 9) < 13;
         int lines = two ? 2 : 1;
         int size = hasValue ? (two ? valueSize(longest(words), "", innerW, 16, 14, 9) : valueSize(value, unit, innerW, 24, 18, 9)) : 0;
-        double valueH = hasValue ? GAP - 2 + lines * Math.ceil(size * 1.2) : 0;
+        double ageH = age ? GAP - 2 + SMALL_AGE : 0;
+        double valueH = (hasValue ? GAP - 2 + lines * Math.ceil(size * 1.2) : 0) + ageH;
         int wanted = title.isEmpty() ? 0 : button ? 2 : two ? 1 : 2;
         double badge = button ? SMALL_BUTTON : SMALL_BADGE;
         double[] badges = badge > SMALL_BADGE ? new double[] {badge, SMALL_BADGE, SMALL_COMPACT} : new double[] {badge, SMALL_COMPACT};
@@ -498,11 +508,13 @@ final class Sizing {
         if (wanted > 0) steps.add(new double[] {SMALL_COMPACT, 0});
         for (double[] step : steps) {
             int name = (int) step[1];
-            if (step[0] + valueH + (name > 0 ? GAP - 2 + name * SMALL_NAME : 0) <= innerH) return new Small(size, lines, name, (int) step[0]);
+            if (step[0] + valueH + (name > 0 ? GAP - 2 + name * SMALL_NAME : 0) <= innerH) return new Small(size, lines, name, (int) step[0], age);
         }
+        // No room even for the icon, the state and the age: the age goes, as the name did.
+        if (age) return small(widthDp, heightDp, value, unit, title, button, false);
         // Even the icon and the state alone are too tall: the state takes what is left under the small icon.
         double room = Math.max(0, innerH - SMALL_COMPACT - (GAP - 2));
-        return new Small(hasValue ? valueSize(value, unit, innerW, room, 18, 9) : 0, 1, 0, (int) SMALL_COMPACT);
+        return new Small(hasValue ? valueSize(value, unit, innerW, room, 18, 9) : 0, 1, 0, (int) SMALL_COMPACT, false);
     }
 
     /** How strongly a dial's arc up to the value is drawn: in full, over its faint track. */

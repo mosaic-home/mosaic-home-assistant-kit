@@ -435,7 +435,7 @@ export function besideRoom(widthDp: number, heightDp: number, toggle = false, le
 }
 
 /** The icon in a one-cell widget (a button's is larger) and its smaller size when the cell is short. */
-export const SMALL = { badge: 32, button: 40, compact: 24, name: 12 } as const;
+export const SMALL = { badge: 32, button: 40, compact: 24, name: 12, age: 12 } as const;
 
 export interface SmallParts {
   /** The state, or the reason (empty for a button). */
@@ -444,6 +444,8 @@ export interface SmallParts {
   /** The name, shown when it has room (empty for none). */
   title: string;
   button: boolean;
+  /** A line for when the content was last updated ("14:46", muted) under the state: kept before the name's second line. */
+  age?: boolean;
 }
 
 export interface SmallPlan {
@@ -455,6 +457,8 @@ export interface SmallPlan {
   name: number;
   /** The icon tile's size in dp. */
   badge: number;
+  /** Whether the line for when the content was last updated fits (never when it was not asked for). */
+  age: boolean;
 }
 
 /**
@@ -470,7 +474,8 @@ export function smallPlan(widthDp: number, heightDp: number, parts: SmallParts):
   const two = hasValue && words.length > 1 && valueSize(parts.value, parts.unit, innerW, 24, 18, 9) < 13;
   const lines = two ? 2 : 1;
   const size = hasValue ? (two ? valueSize(longestWord(words), '', innerW, 16, 14, 9) : valueSize(parts.value, parts.unit, innerW, 24, 18, 9)) : 0;
-  const valueH = hasValue ? GAP - 2 + lines * Math.ceil(size * 1.2) : 0;
+  const ageH = parts.age ? GAP - 2 + SMALL.age : 0;
+  const valueH = (hasValue ? GAP - 2 + lines * Math.ceil(size * 1.2) : 0) + ageH;
   const wanted = !parts.title ? 0 : parts.button ? 2 : two ? 1 : 2;
   const badge = parts.button ? SMALL.button : SMALL.badge;
   // Largest icon first; per icon the name on its wanted lines, then fewer lines only where the name still fits whole
@@ -488,11 +493,13 @@ export function smallPlan(widthDp: number, heightDp: number, parts: SmallParts):
   }
   if (wanted) steps.push([SMALL.compact, 0]);
   for (const [b, name] of steps) {
-    if (b + valueH + (name ? GAP - 2 + name * SMALL.name : 0) <= innerH) return { value: size, lines, name, badge: b };
+    if (b + valueH + (name ? GAP - 2 + name * SMALL.name : 0) <= innerH) return { value: size, lines, name, badge: b, age: Boolean(parts.age) };
   }
+  // No room even for the icon, the state and the age: the age goes, as the name did.
+  if (parts.age) return smallPlan(widthDp, heightDp, { ...parts, age: false });
   // Even the icon and the state alone are too tall: the state takes what is left under the small icon.
   const room = Math.max(0, innerH - SMALL.compact - (GAP - 2));
-  return { value: hasValue ? valueSize(parts.value, parts.unit, innerW, room, 18, 9) : 0, lines: 1, name: 0, badge: SMALL.compact };
+  return { value: hasValue ? valueSize(parts.value, parts.unit, innerW, room, 18, 9) : 0, lines: 1, name: 0, badge: SMALL.compact, age: false };
 }
 
 /** A gauge card (a dial with the state in it) needs a dial at least this wide to read. */

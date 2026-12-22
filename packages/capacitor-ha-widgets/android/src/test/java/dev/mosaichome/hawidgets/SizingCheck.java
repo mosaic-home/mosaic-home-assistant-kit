@@ -95,6 +95,12 @@ public final class SizingCheck {
                     want = f[7] + "|" + f[8] + "|" + f[9] + "|" + f[10];
                     break;
                 }
+                case "smallage": {
+                    Sizing.Small s = Sizing.small(d(f[1]), d(f[2]), f[3], f[4], f[5], b(f[6]), true);
+                    got = s.value + "|" + s.lines + "|" + s.name + "|" + s.badge + "|" + s.age;
+                    want = f[7] + "|" + f[8] + "|" + f[9] + "|" + f[10] + "|" + f[11];
+                    break;
+                }
                 case "side": {
                     Sizing.SideHeader h = Sizing.sideHeader(d(f[1]), d(f[2]), f[3], b(f[4]), b(f[5]), d(f[6]));
                     got = h.stacked + "|" + h.badge + "|" + h.lines + "|" + h.size + "|" + (int) Math.round(h.height);

@@ -79,16 +79,26 @@ final class Refresher {
 
     /**
      * Draws a widget from its last view, without asking Home Assistant. `notice` (a problem, in the warning colour)
-     * replaces the detail line; without one, a widget whose last refresh failed says how old its content is.
+     * replaces the detail line; without one, a widget whose last refresh failed, or whose content is older than its
+     * schedule allows (see `Staleness`), says when it was last updated.
      */
     static void redraw(Context context, int widgetId, String notice) {
         JSONObject widget = WidgetStore.widget(context, widgetId);
         JSONObject view = widget == null ? setupView() : WidgetStore.view(context, widgetId);
         boolean warns = true;
-        if (notice == null && widget != null && view != null && WidgetStore.failed(context, widgetId)) {
-            FailureNotice stale = FailureNotice.of(false, true, clock(context, WidgetStore.viewTime(context, widgetId)), null);
-            notice = stale.text;
-            warns = stale.warns;
+        if (notice == null && widget != null && view != null) {
+            long at = WidgetStore.viewTime(context, widgetId);
+            long now = System.currentTimeMillis();
+            int interval = WidgetStore.interval(context);
+            boolean live = WidgetStore.live(context);
+            if (WidgetStore.failed(context, widgetId) || Staleness.isStale(now, at, interval, live, LiveService.isConnected())) {
+                FailureNotice stale = FailureNotice.of(false, true, clock(context, at), null);
+                notice = stale.text;
+                warns = stale.warns;
+            } else if (at > 0 && Staleness.staleAt(at, interval, live) > now) {
+                // Drawn from a current view: draw it again, with the label, when it stops being current.
+                RefreshWorker.staleRedraw(context, widgetId, Staleness.staleAt(at, interval, live) - now);
+            }
         }
         if (view == null) view = loadingView(widget);
         AppWidgetManager.getInstance(context).updateAppWidget(widgetId, Renderer.render(context, widgetId, widget, view, notice, warns));
@@ -210,6 +220,7 @@ final class Refresher {
         }
         WidgetStore.setView(context, id, view);
         AppWidgetManager.getInstance(context).updateAppWidget(id, Renderer.render(context, id, widget, view, null));
+        RefreshWorker.staleRedraw(context, id, Staleness.staleAt(System.currentTimeMillis(), WidgetStore.interval(context), WidgetStore.live(context)) - System.currentTimeMillis());
         // A running timer counts down on the widget by itself; one refresh just after it ends shows what follows.
         long countdown = view.optLong("countdown", 0);
         long left = countdown - System.currentTimeMillis();

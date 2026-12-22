@@ -18,10 +18,20 @@ export type Tone =
   | 'info'
   | 'unavailable';
 
+/** An entity and the state a widget showed for it. */
+export interface ExpectedState {
+  entity_id: string;
+  state: string;
+}
+
 /** What tapping something does. */
 export type Action =
-  /** Calls a Home Assistant service, then redraws. */
-  | { kind: 'service'; domain: string; service: string; data?: Record<string, unknown> }
+  /**
+   * Calls a Home Assistant service, then redraws. `expect` is the state each entity had when the widget was drawn, for a
+   * service chosen from it ("turn off" because it showed on): the call is made only while every entity still has that
+   * state and none is offline; otherwise the widget redraws from Home Assistant and the person taps again knowingly.
+   */
+  | { kind: 'service'; domain: string; service: string; data?: Record<string, unknown>; expect?: ExpectedState[] }
   /** Opens the app (at the widget's settings when a widget id is known). */
   | { kind: 'open-app' }
   /** Redraws now. */

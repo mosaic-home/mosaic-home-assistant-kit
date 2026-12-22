@@ -306,8 +306,9 @@ function tapOf(config: WidgetConfig, entityState: string | undefined): Action {
   const choice = option<string>(config, 'tap', 'refresh');
   if (choice === 'app') return { kind: 'open-app' };
   const variable = variableOf(config);
-  if (choice === 'action' && variable) {
-    const action = primaryAction({ entity_id: variable.entityId, state: entityState ?? '', attributes: {} }, variable.entityId);
+  // Without the state the template saw there is nothing to base a switch on: the tap only redraws.
+  if (choice === 'action' && variable && entityState !== undefined) {
+    const action = primaryAction({ entity_id: variable.entityId, state: entityState, attributes: {} }, variable.entityId);
     if (action) return action;
   }
   return { kind: 'refresh' };

@@ -445,6 +445,19 @@ small|62|88|||Coffee Maker|true|0|1|2|40
 small|62|118|||Coffee Maker|true|0|1|2|40
 small|57|102|Armed away||Alarm|false|13|2|1|32
 small|57|72|Armed away||Alarm|false|13|2|0|24
+# One cell that also says when it was last updated: smallage|w|h|value|unit|title|button|value|lines|name|badge|age (the age goes last, after the name)
+smallage|57|102|Off||Desk plug|false|18|1|1|24|true
+smallage|57|102|Offline||Desk plug|false|14|1|2|24|true
+smallage|62|98|15.6|°C|Outside temperature|false|16|1|1|24|true
+smallage|62|88|On||Kitchen Light|false|18|1|0|24|true
+smallage|62|80|On||Kitchen Light|false|18|1|0|24|true
+smallage|62|72|On||Kitchen Light|false|18|1|0|24|false
+smallage|62|62|On||Kitchen Light|false|18|1|0|24|false
+smallage|62|50|On||Kitchen Light|false|9|1|0|24|false
+smallage|62|98|||Coffee Maker|true|0|1|2|40|true
+smallage|62|72|||Coffee Maker|true|0|1|1|24|true
+smallage|57|102|Armed away||Alarm|false|13|2|0|24|true
+smallage|57|72|Armed away||Alarm|false|13|2|0|24|false
 # A dial only where it has room beside the buttons: gauge|w|h|title|subtitle|controls|side (0: a plain tile)
 gauge|203|220|Bedroom Thermostat|true|3|78
 gauge|276|220|Bedroom Thermostat|true|3|92

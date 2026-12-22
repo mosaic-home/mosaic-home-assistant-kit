@@ -53,6 +53,18 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
+    <!-- When the content was last updated ("14:46"), while it is older than its schedule allows. -->
+    <TextView
+        android:id="@+id/mhw_age"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:gravity="center_horizontal"
+        android:maxLines="1"
+        android:textSize="10sp"
+        android:visibility="gone" />
+
     <!-- The name, on up to two lines (one when the value takes two). -->
     <TextView
         android:id="@+id/mhw_title"

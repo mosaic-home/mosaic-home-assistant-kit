@@ -159,8 +159,10 @@ final class Theme {
             case "on":
                 return lightOn;
             case "off":
-            case "unavailable":
                 return faint;
+            case "unavailable":
+                // Offline is never faint: it must not read as off.
+                return warning;
             case "heat":
                 return heat;
             case "cool":

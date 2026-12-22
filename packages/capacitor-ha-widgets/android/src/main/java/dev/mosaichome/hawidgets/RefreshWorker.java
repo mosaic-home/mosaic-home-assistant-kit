@@ -30,6 +30,11 @@ public class RefreshWorker extends Worker {
     @Override
     public Result doWork() {
         int[] ids = getInputData().getIntArray("ids");
+        if (getInputData().getBoolean("redraw", false)) {
+            // No fetch: only draws the widgets again from their last view (which now says how old it is).
+            if (ids != null) for (int id : ids) Refresher.redraw(getApplicationContext(), id, null);
+            return Result.success();
+        }
         Refresher.refresh(getApplicationContext(), ids == null || ids.length == 0 ? null : ids);
         return Result.success();
     }
@@ -55,6 +60,18 @@ public class RefreshWorker extends Worker {
                 .setInputData(new Data.Builder().putIntArray("ids", new int[] {widgetId}).build())
                 .build();
         WorkManager.getInstance(context).enqueueUniqueWork(NOW + "-at-" + widgetId, ExistingWorkPolicy.REPLACE, request);
+    }
+
+    /**
+     * Draws one widget again from its last view after a delay, with no network needed: when its content stops being
+     * current it then says when it was last updated, even if no refresh has run. Replaces an earlier one for it.
+     */
+    static void staleRedraw(Context context, int widgetId, long delayMs) {
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(RefreshWorker.class)
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .setInputData(new Data.Builder().putIntArray("ids", new int[] {widgetId}).putBoolean("redraw", true).build())
+                .build();
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW + "-stale-" + widgetId, ExistingWorkPolicy.REPLACE, request);
     }
 
     /** Refreshes the given widgets (null: all) once, late after a tap; a newer tap's late refresh replaces it. */

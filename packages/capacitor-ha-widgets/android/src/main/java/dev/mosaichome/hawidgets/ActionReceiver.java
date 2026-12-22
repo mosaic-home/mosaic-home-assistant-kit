@@ -82,7 +82,13 @@ public class ActionReceiver extends BroadcastReceiver {
     private static boolean callService(Context context, int widgetId, JSONObject action, Runnable finish) {
         JSONObject data = action.optJSONObject("data");
         try {
-            HaRest.callService(connect(context), action.getString("domain"), action.getString("service"), data);
+            HaRest.Session session = connect(context);
+            if (!stillAsShown(session, action.optJSONArray("expect"))) {
+                // The widget is older than the entity, or the entity is offline: act on nothing and show what is true.
+                Refresher.refresh(context, targets(context, widgetId, data));
+                return false;
+            }
+            HaRest.callService(session, action.getString("domain"), action.getString("service"), data);
         } catch (HaRest.Failure failure) {
             Refresher.redraw(context, widgetId, failure.getMessage());
             return false;
@@ -108,6 +114,28 @@ public class ActionReceiver extends BroadcastReceiver {
             }), delay, TimeUnit.MILLISECONDS);
         }
         return true;
+    }
+
+    /**
+     * Whether every entity the action was chosen from still has the state the widget showed (see `TapGuard`). A state
+     * that cannot be read counts as not so. An action without `expect` does not depend on a state.
+     */
+    private static boolean stillAsShown(HaRest.Session session, JSONArray expect) {
+        if (expect == null || expect.length() == 0) return true;
+        String[] expected = new String[expect.length()];
+        String[] live = new String[expect.length()];
+        for (int i = 0; i < expected.length; i++) {
+            JSONObject one = expect.optJSONObject(i);
+            expected[i] = one == null ? "" : one.optString("state", "");
+            try {
+                JSONObject state = one == null ? null : HaRest.state(session, one.optString("entity_id"));
+                live[i] = state == null ? null : state.optString("state", null);
+            } catch (HaRest.Failure failure) {
+                // A sign-out here is handled by the refresh that follows; the call itself is never made.
+                live[i] = null;
+            }
+        }
+        return TapGuard.check(expected, live) == TapGuard.Verdict.ACT;
     }
 
     /** The tapped widget and every other one showing an entity the service call names; all of them when it names none. */

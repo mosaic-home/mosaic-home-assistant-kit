@@ -70,10 +70,11 @@ describe('light', () => {
   it('shows brightness, a switch and steps', () => {
     const view = buildView(config('light', ['light.desk']), data(desk), context);
     expect(view).toMatchObject({ title: 'Desk lamp', value: '60%', progress: 0.6, tone: 'on', icon: 'lightbulb-on' });
-    expect(view.toggle).toEqual({ on: true, action: { kind: 'service', domain: 'light', service: 'toggle', data: { entity_id: 'light.desk' } } });
+    const expect_ = [{ entity_id: 'light.desk', state: 'on' }];
+    expect(view.toggle).toEqual({ on: true, action: { kind: 'service', domain: 'light', service: 'turn_off', data: { entity_id: 'light.desk' }, expect: expect_ } });
     expect(view.controls.map((c) => c.action)).toEqual([
-      { kind: 'service', domain: 'light', service: 'turn_on', data: { entity_id: 'light.desk', brightness_step_pct: -20 } },
-      { kind: 'service', domain: 'light', service: 'turn_on', data: { entity_id: 'light.desk', brightness_step_pct: 20 } },
+      { kind: 'service', domain: 'light', service: 'turn_on', data: { entity_id: 'light.desk', brightness_step_pct: -20 }, expect: expect_ },
+      { kind: 'service', domain: 'light', service: 'turn_on', data: { entity_id: 'light.desk', brightness_step_pct: 20 }, expect: expect_ },
     ]);
   });
 
@@ -102,16 +103,37 @@ describe('switch-like types with several entities', () => {
       ['Heater plug', false],
       ['Kettle plug', true],
     ]);
-    expect(view.rows?.[0]?.action).toEqual({ kind: 'service', domain: 'switch', service: 'toggle', data: { entity_id: 'switch.heater' } });
+    expect(view.rows?.[0]?.action).toEqual({ kind: 'service', domain: 'switch', service: 'turn_on', data: { entity_id: 'switch.heater' }, expect: [{ entity_id: 'switch.heater', state: 'off' }] });
   });
 
   it('switches them all off while any is on, and all on when none is', () => {
     const some = buildView(config('switch', ['switch.heater', 'switch.kettle']), data(kettle, heater), context);
-    expect(some.toggle).toEqual({ on: true, action: { kind: 'service', domain: 'switch', service: 'turn_off', data: { entity_id: ['switch.heater', 'switch.kettle'] } } });
+    expect(some.toggle).toEqual({
+      on: true,
+      action: {
+        kind: 'service',
+        domain: 'switch',
+        service: 'turn_off',
+        data: { entity_id: ['switch.heater', 'switch.kettle'] },
+        expect: [
+          { entity_id: 'switch.heater', state: 'off' },
+          { entity_id: 'switch.kettle', state: 'on' },
+        ],
+      },
+    });
     expect(some.tap).toEqual(some.toggle?.action);
     const none = buildView(config('switch', ['switch.heater', 'input_boolean.guests']), data(heater, guests), context);
     expect(none).toMatchObject({ value: 'All off', tone: 'off' });
-    expect(none.toggle?.action).toEqual({ kind: 'service', domain: 'homeassistant', service: 'turn_on', data: { entity_id: ['switch.heater', 'input_boolean.guests'] } });
+    expect(none.toggle?.action).toEqual({
+      kind: 'service',
+      domain: 'homeassistant',
+      service: 'turn_on',
+      data: { entity_id: ['switch.heater', 'input_boolean.guests'] },
+      expect: [
+        { entity_id: 'switch.heater', state: 'off' },
+        { entity_id: 'input_boolean.guests', state: 'off' },
+      ],
+    });
   });
 
   it('leaves out missing ones from the switch for all, and says when none are there', () => {

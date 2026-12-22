@@ -206,6 +206,8 @@ export const weather: WidgetType = {
               : {}),
           };
         });
+      // An offline entity shows only that: no old temperature, humidity or forecast.
+      if (isUnavailable(state)) return { ...view, value: stateText(state), days: [] };
       return {
         ...view,
         subtitle: stateText(state),
@@ -361,6 +363,7 @@ export const todo: WidgetType = {
           ...(item.uid ? { action: service('todo', 'update_item', { entity_id: entityId, item: item.uid, status: 'completed' }) } : {}),
         };
       });
+      if (isUnavailable(state)) return { ...view, value: stateText(state), rows: [] };
       const count = toNumber(state.state) ?? rows.length;
       return {
         ...view,

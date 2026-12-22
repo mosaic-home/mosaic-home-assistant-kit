@@ -7,9 +7,24 @@ export function domainOf(entityId: string): string {
   return dot === -1 ? entityId : entityId.slice(0, dot);
 }
 
+/**
+ * Domains whose entities rest at `unknown` until they are first used (a button before it is pressed, a scene before
+ * it is activated): `unknown` there is a normal state, not a device that is out of reach.
+ */
+const RESTS_UNKNOWN = new Set(['button', 'input_button', 'scene', 'event']);
+
+/** Whether the entity cannot be reached: missing, `unavailable`, or `unknown` (shown as "Offline", never as a state). */
 export function isUnavailable(state: EntityState | null | undefined): boolean {
-  return !state || state.state === 'unavailable' || state.state === 'unknown';
+  if (!state) return true;
+  if (state.state === 'unavailable') return true;
+  return state.state === 'unknown' && !RESTS_UNKNOWN.has(domainOf(state.entity_id));
 }
+
+/** The icon of an entity that cannot be reached. */
+export const OFFLINE_ICON = 'lan-disconnect';
+
+/** What a widget says for an entity that cannot be reached. */
+export const OFFLINE_TEXT = 'Offline';
 
 /** The name to show: the widget's own, the entity's friendly name, or its id in words. */
 export function nameOf(state: EntityState | null | undefined, entityId: string, config?: WidgetConfig): string {
@@ -53,7 +68,7 @@ const STATE_WORDS: Record<string, string> = {
   idle: 'Idle',
   standby: 'Standby',
   buffering: 'Buffering',
-  unavailable: 'Unavailable',
+  unavailable: OFFLINE_TEXT,
   unknown: 'Unknown',
   heat: 'Heat',
   cool: 'Cool',
@@ -226,6 +241,7 @@ export function weatherIcon(condition: string | null | undefined): string {
 
 /** The entity's own icon ("mdi:sofa" → "sofa"), or one that suits its domain, class and state. */
 export function iconOf(state: EntityState | null | undefined, entityId: string): string {
+  if (state && isUnavailable(state)) return OFFLINE_ICON;
   const own = attrString(state, 'icon');
   if (own?.startsWith('mdi:')) return own.slice(4);
   const domain = domainOf(entityId);
@@ -329,34 +345,55 @@ export function toneOf(state: EntityState | null | undefined, entityId: string):
   }
 }
 
-/** Domains whose state flips on and off with `<domain>.toggle`. */
+/** Domains whose state flips between on and off (or open and closed) when tapped. */
 const TOGGLES = new Set(['light', 'switch', 'input_boolean', 'fan', 'automation', 'humidifier', 'siren', 'cover', 'media_player', 'climate', 'water_heater', 'remote', 'valve']);
 
 export function canToggle(entityId: string): boolean {
   return TOGGLES.has(domainOf(entityId));
 }
 
-/** What tapping an entity's switch does: toggle, lock or unlock, run, press. */
+/**
+ * The action with what the tile showed when it was drawn. A tap that changes an entity according to its state is
+ * sent only while the entity still has that state (the phone checks with Home Assistant first), so a tile that is
+ * out of date never switches the wrong way.
+ */
+export function expecting(action: Action, states: readonly (EntityState | null | undefined)[]): Action {
+  if (action.kind !== 'service') return action;
+  const expect = states.filter((s): s is EntityState => Boolean(s)).map((s) => ({ entity_id: s.entity_id, state: s.state }));
+  return expect.length ? { ...action, expect } : action;
+}
+
+/**
+ * What tapping an entity's switch does, worked out from the state the tile shows: lock or unlock, run, press, or
+ * turn it on when it shows off and off when it shows on. Never `toggle`, which flips whatever the state is by then.
+ * Nothing for an entity that cannot be reached.
+ */
 export function primaryAction(state: EntityState | null | undefined, entityId: string): Action | undefined {
+  if (!state || isUnavailable(state)) return undefined;
   const domain = domainOf(entityId);
   const target = { entity_id: entityId };
+  const call = (service: string): Action => ({ kind: 'service', domain, service, data: target });
   switch (domain) {
     case 'lock':
-      return { kind: 'service', domain: 'lock', service: state?.state === 'locked' ? 'unlock' : 'lock', data: target };
+      return expecting(call(state.state === 'locked' ? 'unlock' : 'lock'), [state]);
     case 'scene':
     case 'script':
-      return { kind: 'service', domain, service: 'turn_on', data: target };
+      return call('turn_on');
     case 'button':
     case 'input_button':
-      return { kind: 'service', domain, service: 'press', data: target };
+      return call('press');
     case 'automation':
-      return { kind: 'service', domain, service: 'trigger', data: target };
+      return call('trigger');
     case 'vacuum':
-      return { kind: 'service', domain, service: state?.state === 'cleaning' ? 'return_to_base' : 'start', data: target };
+      return expecting(call(state.state === 'cleaning' ? 'return_to_base' : 'start'), [state]);
     case 'media_player':
-      return { kind: 'service', domain, service: 'media_play_pause', data: target };
+      return expecting(call(state.state === 'playing' || state.state === 'buffering' ? 'media_pause' : state.state === 'off' ? 'turn_on' : 'media_play'), [state]);
+    case 'cover':
+      return expecting(call(isOn(state) ? 'close_cover' : 'open_cover'), [state]);
+    case 'valve':
+      return expecting(call(isOn(state) ? 'close_valve' : 'open_valve'), [state]);
     default:
-      return canToggle(entityId) ? { kind: 'service', domain, service: 'toggle', data: target } : undefined;
+      return canToggle(entityId) ? expecting(call(isOn(state) ? 'turn_off' : 'turn_on'), [state]) : undefined;
   }
 }
 

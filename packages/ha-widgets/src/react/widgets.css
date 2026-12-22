@@ -56,6 +56,21 @@
   color: var(--mh-text-faint, #5f6a7e);
 }
 
+/*
+ * Offline (unavailable or unknown): never faint, so it is not mistaken for off. The name stays readable, the big text
+ * is in the warning colour and the badge is an outline around a disconnected icon.
+ */
+.mhw-offline .mhw-number,
+.mhw-offline .mhw-unit,
+.mhw-row.mhw-tone-unavailable .mhw-row-value {
+  color: var(--mh-warning, #ffc857);
+}
+
+.mhw-offline .mhw-badge {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--mhw-tone);
+}
+
 /* Tones */
 .mhw-tone-accent { --mhw-tone: var(--mh-accent, #8ab4ff); }
 .mhw-tone-on { --mhw-tone: var(--mh-home-light-on, var(--mh-accent, #8ab4ff)); }
@@ -67,7 +82,7 @@
 .mhw-tone-danger { --mhw-tone: var(--mh-danger, #ff6b6b); }
 .mhw-tone-info { --mhw-tone: var(--mh-info, #4fc3f7); }
 .mhw-tone-neutral { --mhw-tone: var(--mh-accent, #8ab4ff); }
-.mhw-tone-unavailable { --mhw-tone: var(--mh-text-faint, #5f6a7e); }
+.mhw-tone-unavailable { --mhw-tone: var(--mh-warning, #ffc857); }
 
 .mhw-icon {
   flex: none;

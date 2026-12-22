@@ -164,6 +164,11 @@ describe('sizing', () => {
           expect(`${s.value}|${s.lines}|${s.name}|${s.badge}`).toBe(`${f[7]}|${f[8]}|${f[9]}|${f[10]}`);
           break;
         }
+        case 'smallage': {
+          const s = smallPlan(n(1), n(2), { value: f[3]!, unit: f[4]!, title: f[5]!, button: bool(f[6]), age: true });
+          expect(`${s.value}|${s.lines}|${s.name}|${s.badge}|${s.age}`).toBe(`${f[7]}|${f[8]}|${f[9]}|${f[10]}|${f[11]}`);
+          break;
+        }
         case 'side': {
           const h = sideHeader(n(1), n(2), f[3]!, bool(f[4]), bool(f[5]), n(6));
           expect(`${h.stacked}|${h.badge}|${h.lines}|${h.size}|${Math.round(h.height)}`).toBe(f.slice(7, 12).join('|'));
@@ -305,8 +310,9 @@ describe('React renderer at phone sizes', () => {
   it('says a device is unavailable in the big text, not a faint footnote', () => {
     const gone = state('input_number.humidity', 'unavailable', { friendly_name: 'Target humidity' });
     const html = draw(config('number', ['input_number.humidity']), [gone], { width: 2, height: 2 });
-    expect(html).toMatch(/mhw-number[^>]*>Unavailable</);
-    expect(html).toContain('mhw-dim');
+    expect(html).toMatch(/mhw-number[^>]*>Offline</);
+    expect(html).toContain('mhw-offline');
+    expect(html).not.toContain('mhw-dim');
   });
 
   it('counts the rows a list has no room for', () => {

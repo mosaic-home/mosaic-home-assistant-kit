@@ -249,7 +249,7 @@ export function WidgetView({ view, size, dp, icon, picture, onAction, className 
     `mhw-${cls}`,
     `mhw-layout-${view.layout}`,
     `mhw-tone-${view.tone}`,
-    view.status !== 'ok' ? 'mhw-dim' : '',
+    view.status === 'unavailable' ? 'mhw-offline' : view.status !== 'ok' ? 'mhw-dim' : '',
     view.avatar || people ? 'mhw-has-faces' : '',
     className ?? '',
   ]

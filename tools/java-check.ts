@@ -1,7 +1,8 @@
 // Compiles and runs the dependency-free Java checks (needs a JDK on the path): the token scope, the
 // WebSocket client, when a failed call counts as signed out, how a template answer on the WebSocket is read,
 // the widget sizing rules against the cases the TypeScript tests share, and the live update rules (which widgets
-// a change affects, tap bursts, reconnect backoff, when live mode runs).
+// a change affects, tap bursts, reconnect backoff, when live mode runs), when content counts as stale, and when a
+// tap may act.
 // Not part of `npm run check`, which must pass without a JDK; CI and maintainers run `npm run test:java`.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -38,6 +39,16 @@ const checks: { sources: string[]; main: string; args: string[] }[] = [
   {
     sources: [join(widgets, 'main', 'java', widgetsPkg, 'FailureNotice.java'), join(widgets, 'test', 'java', widgetsPkg, 'FailureNoticeCheck.java')],
     main: 'dev.mosaichome.hawidgets.FailureNoticeCheck',
+    args: [],
+  },
+  {
+    sources: [join(widgets, 'main', 'java', widgetsPkg, 'Staleness.java'), join(widgets, 'main', 'java', widgetsPkg, 'FailureNotice.java'), join(widgets, 'test', 'java', widgetsPkg, 'StalenessCheck.java')],
+    main: 'dev.mosaichome.hawidgets.StalenessCheck',
+    args: [],
+  },
+  {
+    sources: [join(widgets, 'main', 'java', widgetsPkg, 'TapGuard.java'), join(widgets, 'test', 'java', widgetsPkg, 'TapGuardCheck.java')],
+    main: 'dev.mosaichome.hawidgets.TapGuardCheck',
     args: [],
   },
   {

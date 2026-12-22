@@ -255,14 +255,33 @@ final class Renderer {
         return "button".equals(view.optString("layout")) || (toggle != null && toggle.optBoolean("on"));
     }
 
-    /** The name's and the big text's colour: faint while unavailable or missing. */
-    private int strong() {
-        return ok() ? theme.text : theme.faint;
+    /** An entity that cannot be reached: "Offline", drawn in the warning colour (not faint, so it is not mistaken for off). */
+    private boolean offline() {
+        return "unavailable".equals(view.optString("status", "ok"));
+    }
+
+    /** The name's colour: readable while offline, faint only for something missing. */
+    private int nameColor() {
+        return ok() || offline() ? theme.text : theme.faint;
+    }
+
+    /** The big text's colour: the theme's text, the warning colour while offline, faint for something missing. */
+    private int valueColor() {
+        return ok() ? theme.text : offline() ? theme.warning : theme.faint;
     }
 
     private String text(String key) {
         String value = view.optString(key, "");
         return value == null ? "" : value;
+    }
+
+    /**
+     * When the content was last updated ("14:46"), for the one-cell widget, which has no detail line: the muted
+     * "Updated 14:46" notice without its first word. Empty when the content is current or the notice is a problem.
+     */
+    private String ageText() {
+        if (notice == null || noticeWarns || notice.isEmpty()) return "";
+        return notice.startsWith("Updated ") ? notice.substring("Updated ".length()) : notice;
     }
 
     private String detailText() {
@@ -308,7 +327,7 @@ final class Renderer {
         int tone = toneColor();
         views.setImageViewBitmap(R.id.mhw_badge_icon, Icons.bitmap(context, text("icon"), px(Math.round(tileDp * 0.54f))));
         views.setInt(R.id.mhw_badge_icon, "setColorFilter", solid ? theme.onAccent : tone);
-        views.setImageViewBitmap(R.id.mhw_badge_bg, tileBitmap(tileDp, tone, solid));
+        views.setImageViewBitmap(R.id.mhw_badge_bg, tileBitmap(tileDp, tone, solid, offline() && !solid));
     }
 
     private RemoteViews head(boolean withSubtitle) {
@@ -357,7 +376,7 @@ final class Renderer {
             head.setViewVisibility(R.id.mhw_face, View.GONE);
         }
         head.setTextViewText(R.id.mhw_title, text("title"));
-        head.setTextColor(R.id.mhw_title, strong());
+        head.setTextColor(R.id.mhw_title, nameColor());
         nameSet(head, fit);
         subtitle(head, line);
         if (withToggle) toggle(head);
@@ -369,7 +388,7 @@ final class Renderer {
         RemoteViews head = new RemoteViews(context.getPackageName(), R.layout.mhw_head_stacked);
         lead(head, (float) Sizing.HEADER);
         head.setTextViewText(R.id.mhw_title, text("title"));
-        head.setTextColor(R.id.mhw_title, strong());
+        head.setTextColor(R.id.mhw_title, nameColor());
         nameSet(head, fit);
         subtitle(head, line);
         if (withToggle) toggle(head);
@@ -433,7 +452,7 @@ final class Renderer {
             row.setTextViewTextSize(R.id.mhw_countdown, TypedValue.COMPLEX_UNIT_DIP, sizeDp);
         } else {
             row.setTextViewText(R.id.mhw_value, value);
-            row.setTextColor(R.id.mhw_value, strong());
+            row.setTextColor(R.id.mhw_value, valueColor());
             row.setTextViewTextSize(R.id.mhw_value, TypedValue.COMPLEX_UNIT_DIP, sizeDp);
             if (lines > 1) row.setInt(R.id.mhw_value, "setMaxLines", lines);
         }
@@ -441,7 +460,7 @@ final class Renderer {
         if (!unit.isEmpty() && !value.isEmpty()) {
             row.setViewVisibility(R.id.mhw_unit, View.VISIBLE);
             row.setTextViewText(R.id.mhw_unit, unit);
-            row.setTextColor(R.id.mhw_unit, ok() ? theme.muted : theme.faint);
+            row.setTextColor(R.id.mhw_unit, ok() ? theme.muted : offline() ? theme.warning : theme.faint);
         }
         return row;
     }
@@ -509,8 +528,14 @@ final class Renderer {
     private void small(RemoteViews root, boolean button, float widthDp, float heightDp) {
         RemoteViews small = new RemoteViews(context.getPackageName(), R.layout.mhw_small);
         // A short cell drops the name's second line, then shrinks the icon, then drops the name.
-        Sizing.Small plan = Sizing.small(widthDp, heightDp, bigText(), text("unit"), text("title"), button);
+        String age = ageText();
+        Sizing.Small plan = Sizing.small(widthDp, heightDp, bigText(), text("unit"), text("title"), button, !age.isEmpty());
         badge(small, plan.badge, solid());
+        if (plan.age) {
+            small.setViewVisibility(R.id.mhw_age, View.VISIBLE);
+            small.setTextViewText(R.id.mhw_age, age);
+            small.setTextColor(R.id.mhw_age, theme.muted);
+        }
         long countdown = view.optLong("countdown", 0);
         String value = bigText();
         if (countdown > System.currentTimeMillis()) {
@@ -522,7 +547,7 @@ final class Renderer {
             small.setViewVisibility(R.id.mhw_value, View.GONE);
         } else {
             small.setTextViewText(R.id.mhw_value, value + (text("unit").isEmpty() ? "" : " " + text("unit")));
-            small.setTextColor(R.id.mhw_value, strong());
+            small.setTextColor(R.id.mhw_value, valueColor());
             small.setTextViewTextSize(R.id.mhw_value, TypedValue.COMPLEX_UNIT_DIP, plan.value);
             small.setInt(R.id.mhw_value, "setMaxLines", plan.lines);
         }
@@ -530,7 +555,7 @@ final class Renderer {
             small.setViewVisibility(R.id.mhw_title, View.GONE);
         } else {
             small.setTextViewText(R.id.mhw_title, text("title"));
-            small.setTextColor(R.id.mhw_title, ok() ? theme.muted : theme.faint);
+            small.setTextColor(R.id.mhw_title, ok() || offline() ? theme.muted : theme.faint);
             nameSet(small, Sizing.nameFit(text("title"), widthDp - 2 * Sizing.padding(Sizing.SizeClass.SMALL), plan.name, 10, 9));
         }
         int pad = px((float) Sizing.padding(Sizing.SizeClass.SMALL));
@@ -557,12 +582,12 @@ final class Renderer {
             tall.setViewVisibility(R.id.mhw_value, View.GONE);
         } else {
             tall.setTextViewText(R.id.mhw_value, value + (text("unit").isEmpty() ? "" : " " + text("unit")));
-            tall.setTextColor(R.id.mhw_value, strong());
+            tall.setTextColor(R.id.mhw_value, valueColor());
             tall.setTextViewTextSize(R.id.mhw_value, TypedValue.COMPLEX_UNIT_DIP, plan.value);
             tall.setInt(R.id.mhw_value, "setMaxLines", plan.lines);
         }
         tall.setTextViewText(R.id.mhw_title, text("title"));
-        tall.setTextColor(R.id.mhw_title, strong());
+        tall.setTextColor(R.id.mhw_title, nameColor());
         nameSet(tall, Sizing.nameFit(text("title"), widthDp - 2 * Sizing.padding(Sizing.SizeClass.TALL), 2, 13, 12));
         if (plan.toggle) toggle(tall);
         int pad = px((float) Sizing.padding(Sizing.SizeClass.TALL));
@@ -757,7 +782,7 @@ final class Renderer {
         RemoteViews face = new RemoteViews(context.getPackageName(), R.layout.mhw_button_face);
         badge(face, Math.round(Math.max(44, Math.min(76, Math.min(innerH * 0.42f, innerW * 0.5f)))), solid());
         face.setTextViewText(R.id.mhw_title, text("title"));
-        face.setTextColor(R.id.mhw_title, strong());
+        face.setTextColor(R.id.mhw_title, nameColor());
         nameSet(face, Sizing.nameFit(text("title"), innerW, 2, 16, 12));
         String line = ok() ? text("subtitle") : text("message");
         if (notice != null) line = notice;
@@ -827,7 +852,7 @@ final class Renderer {
         } else if (!row.optString("value", "").isEmpty()) {
             views.setViewVisibility(R.id.mhw_row_value, View.VISIBLE);
             views.setTextViewText(R.id.mhw_row_value, row.optString("value"));
-            views.setTextColor(R.id.mhw_row_value, theme.muted);
+            views.setTextColor(R.id.mhw_row_value, "unavailable".equals(row.optString("tone")) ? theme.warning : theme.muted);
         }
         JSONObject action = row.optJSONObject("action");
         if (action != null) views.setOnClickPendingIntent(R.id.mhw_row, intent("r:" + index, action));
@@ -1263,7 +1288,7 @@ final class Renderer {
     }
 
     /** A rounded tile behind an icon: the tone, faint (or solid for buttons), with a slight top light. */
-    private Bitmap tileBitmap(float sizeDp, int tone, boolean solid) {
+    private Bitmap tileBitmap(float sizeDp, int tone, boolean solid, boolean outlined) {
         int size = px(sizeDp);
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
@@ -1275,6 +1300,16 @@ final class Renderer {
         RectF bounds = new RectF(0, 0, size, size);
         int top = solid ? tone : Theme.alpha(tone, theme.dark ? 0.26f : 0.18f);
         int bottom = solid ? tone : Theme.alpha(tone, theme.dark ? 0.14f : 0.10f);
+        if (outlined) {
+            // Offline: an outline around the icon instead of the filled tile.
+            float line = Math.max(1.5f * density, 1);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(line);
+            paint.setColor(tone);
+            bounds.inset(line / 2, line / 2);
+            canvas.drawRoundRect(bounds, radius, radius, paint);
+            return bitmap;
+        }
         paint.setShader(new android.graphics.LinearGradient(0, 0, 0, size, top, bottom, Shader.TileMode.CLAMP));
         canvas.drawRoundRect(bounds, radius, radius, paint);
         return bitmap;

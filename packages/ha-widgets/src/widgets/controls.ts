@@ -1,4 +1,4 @@
-import { attr, attrString, canToggle, domainOf, iconOf, isOn, isUnavailable, nameOf, primaryAction, stateText, supports, toneOf } from '../entity.ts';
+import { attr, attrString, canToggle, domainOf, expecting, iconOf, isOn, isUnavailable, nameOf, OFFLINE_ICON, OFFLINE_TEXT, primaryAction, stateText, supports, toneOf } from '../entity.ts';
 import { decimalsFor, durationText, numberText, parseDuration, parseTime, percentText, temperatureText, toNumber } from '../format.ts';
 import type { EntityState, WidgetConfig, WidgetContext, WidgetData, WidgetType } from '../types.ts';
 import type { Control, Row, View } from '../view.ts';
@@ -51,15 +51,21 @@ function toggleList(type: string, icon: string, fallbackTitle: string, config: W
   const on = present.filter((id) => isOn(data.states[id])).length;
   const domains = new Set(present.map(domainOf));
   const domain = domains.size === 1 ? [...domains][0]! : 'homeassistant';
-  const all: View['toggle'] = present.length ? { on: on > 0, action: service(domain, on > 0 ? 'turn_off' : 'turn_on', { entity_id: present }) } : undefined;
+  const all: View['toggle'] = present.length
+    ? { on: on > 0, action: expecting(service(domain, on > 0 ? 'turn_off' : 'turn_on', { entity_id: present }), present.map((id) => data.states[id])) }
+    : undefined;
+  // Entities that cannot be reached are never counted as off.
+  const offline = config.entities.filter((id) => data.states[id] && isUnavailable(data.states[id])).length;
+  const reachable = present.length > 0;
   return {
     type,
     layout: 'list',
-    status: present.length ? 'ok' : config.entities.some((id) => data.states[id]) ? 'unavailable' : 'missing',
+    status: reachable ? 'ok' : config.entities.some((id) => data.states[id]) ? 'unavailable' : 'missing',
     title: config.name || fallbackTitle,
-    icon,
-    tone: on ? 'on' : 'off',
-    value: on ? `${on} on` : 'All off',
+    icon: reachable || !offline ? icon : OFFLINE_ICON,
+    tone: on ? 'on' : !reachable && offline ? 'unavailable' : offline ? 'warning' : 'off',
+    value: on ? `${on} on` : !reachable && offline ? OFFLINE_TEXT : offline ? 'None on' : 'All off',
+    ...(reachable && offline ? { detail: `${offline} offline` } : {}),
     rows,
     controls: [],
     toggle: all,
@@ -137,8 +143,8 @@ export const light: WidgetType = {
       const controls: Control[] = [];
       if (dimmable && !isUnavailable(state)) {
         controls.push(
-          { id: 'dimmer', icon: 'brightness-5', label: 'Dimmer', action: service('light', 'turn_on', { ...target(entityId), brightness_step_pct: -step }) },
-          { id: 'brighter', icon: 'brightness-7', label: 'Brighter', action: service('light', 'turn_on', { ...target(entityId), brightness_step_pct: step }) },
+          { id: 'dimmer', icon: 'brightness-5', label: 'Dimmer', action: expecting(service('light', 'turn_on', { ...target(entityId), brightness_step_pct: -step }), [state]) },
+          { id: 'brighter', icon: 'brightness-7', label: 'Brighter', action: expecting(service('light', 'turn_on', { ...target(entityId), brightness_step_pct: step }), [state]) },
         );
       }
       const fraction = on && brightness !== null ? brightness / 255 : undefined;
@@ -210,7 +216,7 @@ export const thermostat: WidgetType = {
         }
       }
       if (option(config, 'power', true) && !isUnavailable(state)) {
-        controls.push({ id: 'power', icon: 'power', label: off ? 'Turn on' : 'Turn off', active: !off, action: service(domain, off ? 'turn_on' : 'turn_off', target(entityId)) });
+        controls.push({ id: 'power', icon: 'power', label: off ? 'Turn on' : 'Turn off', active: !off, action: expecting(service(domain, off ? 'turn_on' : 'turn_off', target(entityId)), [state]) });
       }
       const hvacAction = attrString(state, 'hvac_action');
       const doing = hvacAction && hvacAction !== 'idle' && hvacAction !== 'off' ? stateText({ ...state, state: hvacAction }) : stateText(state);
@@ -220,6 +226,8 @@ export const thermostat: WidgetType = {
       const dialMin = Number.isFinite(min) ? min : Math.min(dialTarget ?? 15, current ?? 15) - 10;
       const dialMax = Number.isFinite(max) ? max : Math.max(dialTarget ?? 25, current ?? 25) + 10;
       const gauge = dialTarget !== null && dialMax > dialMin ? { value: dialTarget, min: dialMin, max: dialMax, ...(current !== null ? { marker: current } : {}) } : undefined;
+      // An offline thermostat shows only that: no old target, reading or dial.
+      if (isUnavailable(state)) return { ...view, value: stateText(state), controls: [] };
       return {
         ...view,
         ...(gauge ? { gauge } : {}),
@@ -285,8 +293,8 @@ export const lock: WidgetType = {
       const locked = state.state === 'locked';
       const controls: Control[] = [];
       if (!isUnavailable(state)) {
-        if (!locked) controls.push({ id: 'lock', icon: 'lock', label: 'Lock', action: service('lock', 'lock', target(entityId)) });
-        else if (option(config, 'unlock', false)) controls.push({ id: 'unlock', icon: 'lock-open-variant', label: 'Unlock', action: service('lock', 'unlock', target(entityId)) });
+        if (!locked) controls.push({ id: 'lock', icon: 'lock', label: 'Lock', action: expecting(service('lock', 'lock', target(entityId)), [state]) });
+        else if (option(config, 'unlock', false)) controls.push({ id: 'unlock', icon: 'lock-open-variant', label: 'Unlock', action: expecting(service('lock', 'unlock', target(entityId)), [state]) });
       }
       // Tapping does what the button does, so it never unlocks unless the person allowed it.
       const tap = option<string>(config, 'tap', 'refresh') === 'action' ? (controls[0]?.action ?? { kind: 'refresh' as const }) : view.tap;
@@ -357,7 +365,7 @@ export const media: WidgetType = {
       if (!isUnavailable(state) && state.state !== 'off') {
         // Previous 16, next 32, pause 1, play 16384, volume step 1024, volume set 4.
         if (supports(state, 16)) controls.push({ id: 'previous', icon: 'skip-previous', label: 'Previous', action: service('media_player', 'media_previous_track', t) });
-        controls.push({ id: 'play', icon: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', active: playing, action: service('media_player', 'media_play_pause', t) });
+        controls.push({ id: 'play', icon: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', active: playing, action: expecting(service('media_player', playing ? 'media_pause' : 'media_play', t), [state]) });
         if (supports(state, 32)) controls.push({ id: 'next', icon: 'skip-next', label: 'Next', action: service('media_player', 'media_next_track', t) });
         if (option(config, 'volume', false) && (supports(state, 1024) || supports(state, 4))) {
           controls.unshift({ id: 'quieter', icon: 'volume-minus', label: 'Quieter', action: service('media_player', 'volume_down', t) });
@@ -447,7 +455,7 @@ export const select: WidgetType = {
           ];
       const choice = option<string>(config, 'tap', 'action');
       // An option is shown as written; only the unavailable states get Home Assistant's words.
-      return { ...view, value: isUnavailable(state) ? stateText(state) : state.state, controls, tap: choice === 'action' ? next : view.tap };
+      return { ...view, value: isUnavailable(state) ? stateText(state) : state.state, controls, tap: choice === 'action' && !isUnavailable(state) ? next : view.tap };
     }),
 };
 
@@ -491,8 +499,8 @@ export const vacuum: WidgetType = {
         ? []
         : [
             busy
-              ? { id: 'pause', icon: 'pause', label: 'Pause', action: service(domain, 'pause', t) }
-              : { id: 'start', icon: 'play', label: 'Start', action: service(domain, domain === 'lawn_mower' ? 'start_mowing' : 'start', t) },
+              ? { id: 'pause', icon: 'pause', label: 'Pause', action: expecting(service(domain, 'pause', t), [state]) }
+              : { id: 'start', icon: 'play', label: 'Start', action: expecting(service(domain, domain === 'lawn_mower' ? 'start_mowing' : 'start', t), [state]) },
             { id: 'dock', icon: 'home-import-outline', label: 'Go home', action: service(domain, domain === 'lawn_mower' ? 'dock' : 'return_to_base', t) },
           ];
       const battery = toNumber(attr(state, 'battery_level'));
