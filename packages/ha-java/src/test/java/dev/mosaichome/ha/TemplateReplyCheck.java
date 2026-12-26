@@ -32,8 +32,13 @@ public final class TemplateReplyCheck {
                 TemplateReply.Kind.WAIT, null);
         expect("command failed", TemplateReply.of(1, 1, "result", false, "template_error", "Bad template", null, null, null),
                 TemplateReply.Kind.ERROR, "Bad template");
-        expect("command failed, no message", TemplateReply.of(1, 1, "result", false, "unknown_error", "", null, null, null),
+        expect("command failed, no message", TemplateReply.of(1, 1, "result", false, "template_error", "", null, null, null),
                 TemplateReply.Kind.ERROR, "Template error");
+        // Home Assistant failing the request itself, as a real server answered while degraded.
+        expect("server failed", TemplateReply.of(1, 1, "result", false, "unknown_error", "Invalid JSON in response", null, null, null),
+                TemplateReply.Kind.FAILED, "Invalid JSON in response");
+        expect("server failed, no code", TemplateReply.of(1, 1, "result", false, null, "", null, null, null),
+                TemplateReply.Kind.FAILED, "Template error");
         expect("refused", TemplateReply.of(1, 1, "result", false, "unauthorized", "Unauthorized", null, null, null),
                 TemplateReply.Kind.UNAUTHORIZED, null);
         System.out.println("TemplateReply: " + checks + " checks, " + failed + " failed");

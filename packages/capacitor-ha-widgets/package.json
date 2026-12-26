@@ -1,6 +1,6 @@
 {
   "name": "@mosaic-home/capacitor-ha-widgets",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Android home-screen widgets for Home Assistant, as a Capacitor plugin: every @mosaic-home/ha-widgets type on the home screen, running the same widget logic as the app.",
   "license": "Apache-2.0",
   "type": "module",
@@ -49,8 +49,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mosaic-home/capacitor-home-assistant": "0.2.0",
-    "@mosaic-home/ha-widgets": "0.3.0"
+    "@mosaic-home/capacitor-home-assistant": "0.3.0",
+    "@mosaic-home/ha-widgets": "0.4.0"
   },
   "peerDependencies": {
     "@capacitor/core": ">=8"

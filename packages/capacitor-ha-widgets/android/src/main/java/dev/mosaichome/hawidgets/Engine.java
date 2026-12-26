@@ -5,6 +5,8 @@ import android.content.Context;
 import androidx.javascriptengine.JavaScriptIsolate;
 import androidx.javascriptengine.JavaScriptSandbox;
 
+import com.google.common.util.concurrent.ListenableFuture;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -45,15 +47,33 @@ final class Engine implements AutoCloseable {
     static Engine open(Context context) throws Unavailable {
         if (!JavaScriptSandbox.isSupported()) throw new Unavailable("Update Android System WebView to use widgets");
         JavaScriptSandbox sandbox = null;
+        ListenableFuture<JavaScriptSandbox> connecting = null;
         try {
-            sandbox = JavaScriptSandbox.createConnectedInstanceAsync(context.getApplicationContext()).get(15, TimeUnit.SECONDS);
+            connecting = JavaScriptSandbox.createConnectedInstanceAsync(context.getApplicationContext());
+            sandbox = connecting.get(15, TimeUnit.SECONDS);
             JavaScriptIsolate isolate = sandbox.createIsolate();
             isolate.evaluateJavaScriptAsync(bundle(context)).get(15, TimeUnit.SECONDS);
             return new Engine(sandbox, isolate);
         } catch (Exception e) {
             if (sandbox != null) sandbox.close();
+            else if (connecting != null) closeWhenConnected(connecting);
             throw new Unavailable("Couldn't start the widget engine");
         }
+    }
+
+    /**
+     * Only one sandbox of this kind may exist per process, and a new one fails until the last is closed. A connection
+     * that arrives after we stopped waiting would hold that place for good, so it is closed as soon as it arrives.
+     */
+    private static void closeWhenConnected(ListenableFuture<JavaScriptSandbox> connecting) {
+        connecting.cancel(true);
+        connecting.addListener(() -> {
+            try {
+                if (!connecting.isCancelled()) connecting.get().close();
+            } catch (Exception ignored) {
+                // It never connected: nothing to close.
+            }
+        }, Runnable::run);
     }
 
     private static synchronized String bundle(Context context) throws Exception {

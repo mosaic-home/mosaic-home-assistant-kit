@@ -1,8 +1,8 @@
 // Compiles and runs the dependency-free Java checks (needs a JDK on the path): the token scope, the
 // WebSocket client, when a failed call counts as signed out, how a template answer on the WebSocket is read,
 // the widget sizing rules against the cases the TypeScript tests share, and the live update rules (which widgets
-// a change affects, tap bursts, reconnect backoff, when live mode runs), when content counts as stale, and when a
-// tap may act.
+// a change affects, tap bursts, reconnect backoff, when live mode runs), when content counts as stale, when a
+// tap may act, and what is asked before it does.
 // Not part of `npm run check`, which must pass without a JDK; CI and maintainers run `npm run test:java`.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -50,6 +50,11 @@ const checks: { sources: string[]; main: string; args: string[] }[] = [
     sources: [join(widgets, 'main', 'java', widgetsPkg, 'TapGuard.java'), join(widgets, 'test', 'java', widgetsPkg, 'TapGuardCheck.java')],
     main: 'dev.mosaichome.hawidgets.TapGuardCheck',
     args: [],
+  },
+  {
+    sources: [join(widgets, 'main', 'java', widgetsPkg, 'Confirm.java'), join(widgets, 'test', 'java', widgetsPkg, 'ConfirmCheck.java')],
+    main: 'dev.mosaichome.hawidgets.ConfirmCheck',
+    args: [join(packages, 'ha-widgets', 'test', 'confirm-cases.txt')],
   },
   {
     sources: [join(widgets, 'main', 'java', widgetsPkg, 'Sizing.java'), join(widgets, 'main', 'java', widgetsPkg, 'PersonLayout.java'), join(widgets, 'test', 'java', widgetsPkg, 'SizingCheck.java')],

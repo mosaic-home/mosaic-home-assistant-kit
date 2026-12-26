@@ -98,6 +98,32 @@ describe('the Template widget', () => {
     expect(empty.tap).toEqual({ kind: 'open-app' });
   });
 
+  it('keeps its output text for Home Assistant, so an emoji survives the trip', () => {
+    const wrapped = wrapBlocks(tpl({ template: '### \u{1F3E0} Home now' }));
+    const last = wrapped?.template.split('\n').at(-1) ?? '';
+    // Home Assistant parses output that reads as a literal; a lead-in keeps it from doing so.
+    expect(last.startsWith('mosaic:{{')).toBe(true);
+    // What Home Assistant sends back: tojson escapes the emoji as a surrogate pair.
+    const view = buildView(tpl({ template: 'x' }), { states: {}, responses: { blocks: { text: 'mosaic:{"template": "### \\ud83c\\udfe0 Home now"}' } } }, context);
+    expect(JSON.stringify(view)).toContain('\u{1F3E0} Home now');
+    // An answer from before the lead-in still reads.
+    const old = buildView(tpl({ template: 'x' }), { states: {}, responses: { blocks: { text: '{"template": "Home now"}' } } }, context);
+    expect(JSON.stringify(old)).toContain('Home now');
+  });
+
+  it('names Home Assistant when it fails the request, shows its words and tries again on a tap', () => {
+    const config = tpl({ value: '{{ 1 }}' });
+    // As a real, degraded server answered a render_template.
+    const view = buildView(config, { states: {}, responses: { blocks: { error: 'Invalid JSON in response', failed: true } } }, context);
+    expect(view.title).toBe('Home Assistant error');
+    expect(view.message).toBe('Invalid JSON in response');
+    expect(view.detail).toBe('Invalid JSON in response');
+    expect(view.tone).toBe('warning');
+    expect(view.tap).toEqual({ kind: 'refresh' });
+    // The template's own mistake keeps the widget's name.
+    expect(buildView(config, { states: {}, responses: { blocks: { error: 'UndefinedError: x' } } }, context).title).not.toBe('Home Assistant error');
+  });
+
   it('shows what is missing at every size, short and wide included', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');

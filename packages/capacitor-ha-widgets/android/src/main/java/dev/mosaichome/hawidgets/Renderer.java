@@ -30,7 +30,8 @@ import java.util.Map;
 /**
  * Draws a widget's view (from the engine) as home-screen views: one layout per size the launcher may
  * show it at, built from small pieces (header, value, rows, buttons, forecast, chart, picture) and
- * coloured from the widget's theme. Taps go to {@link ActionReceiver}, or open the app.
+ * coloured from the widget's theme. Taps go to {@link ActionReceiver} (by way of
+ * {@link ConfirmActivity} when "ask before acting" is on), or open the app.
  */
 final class Renderer {
 
@@ -148,7 +149,7 @@ final class Renderer {
         buildH = heightDp;
         RemoteViews root = new RemoteViews(context.getPackageName(), night == null ? R.layout.mhw_root_one : R.layout.mhw_root);
         JSONObject tap = view.optJSONObject("tap");
-        if (tap != null) root.setOnClickPendingIntent(R.id.mhw_root, intent("tap", tap));
+        if (tap != null) root.setOnClickPendingIntent(R.id.mhw_root, intent("tap", tap, text("title"), ""));
         tree(root, day, R.id.mhw_content, R.id.mhw_bg, R.id.mhw_picture, R.id.mhw_scrim, widthDp, heightDp);
         if (night != null) tree(root, night, R.id.mhw_content_n, R.id.mhw_bg_n, R.id.mhw_picture_n, R.id.mhw_scrim_n, widthDp, heightDp);
         return root;
@@ -433,7 +434,7 @@ final class Renderer {
         views.setViewVisibility(R.id.mhw_toggle, View.VISIBLE);
         views.setImageViewBitmap(R.id.mhw_toggle, switchBitmap(toggle.optBoolean("on"), 52, 32));
         JSONObject action = toggle.optJSONObject("action");
-        if (action != null) views.setOnClickPendingIntent(R.id.mhw_toggle, intent("toggle", action));
+        if (action != null) views.setOnClickPendingIntent(R.id.mhw_toggle, intent("toggle", action, text("title"), ""));
     }
 
     private RemoteViews valueRow(float sizeDp) {
@@ -515,7 +516,7 @@ final class Renderer {
             button.setInt(R.id.mhw_control_icon, "setColorFilter", active ? theme.onAccent : theme.text);
             button.setContentDescription(R.id.mhw_control, control.optString("label"));
             JSONObject action = control.optJSONObject("action");
-            if (action != null) button.setOnClickPendingIntent(R.id.mhw_control, intent("c:" + control.optString("id", String.valueOf(i)), action));
+            if (action != null) button.setOnClickPendingIntent(R.id.mhw_control, intent("c:" + control.optString("id", String.valueOf(i)), action, text("title"), control.optString("label")));
             if (fixed) into.addView(containerId, button);
             else row.addView(R.id.mhw_container, button);
         }
@@ -855,7 +856,7 @@ final class Renderer {
             views.setTextColor(R.id.mhw_row_value, "unavailable".equals(row.optString("tone")) ? theme.warning : theme.muted);
         }
         JSONObject action = row.optJSONObject("action");
-        if (action != null) views.setOnClickPendingIntent(R.id.mhw_row, intent("r:" + index, action));
+        if (action != null) views.setOnClickPendingIntent(R.id.mhw_row, intent("r:" + index, action, row.optString("title"), ""));
         return views;
     }
 
@@ -1605,7 +1606,17 @@ final class Renderer {
 
     /* ------------------------------ Taps ------------------------------ */
 
-    private PendingIntent intent(String key, JSONObject action) {
+    /** The broadcast a tap sends to {@link ActionReceiver}; `data` tells one tap's pending intent from another's. */
+    static Intent tapIntent(Context context, Uri data, int widgetId, String action) {
+        return new Intent(context, ActionReceiver.class)
+                .setAction(ACTION_TAP)
+                .setData(data)
+                .putExtra(EXTRA_WIDGET, widgetId)
+                .putExtra(EXTRA_ACTION, action);
+    }
+
+    /** What a tap does. `name` and `label` (a button's own word) are what "ask before acting" asks about. */
+    private PendingIntent intent(String key, JSONObject action, String name, String label) {
         int flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         Uri data = Uri.parse("mosaicwidget://" + widgetId + "/" + Uri.encode(key));
         if ("open-app".equals(action.optString("kind"))) {
@@ -1614,11 +1625,19 @@ final class Renderer {
             open.setData(data).putExtra(EXTRA_WIDGET, widgetId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             return PendingIntent.getActivity(context, widgetId, open, flags);
         }
-        Intent tap = new Intent(context, ActionReceiver.class)
-                .setAction(ACTION_TAP)
-                .setData(data)
-                .putExtra(EXTRA_WIDGET, widgetId)
-                .putExtra(EXTRA_ACTION, action.toString());
-        return PendingIntent.getBroadcast(context, widgetId, tap, flags);
+        String kind = action.optString("kind");
+        // Decided as the widget is drawn: a broadcast receiver may not open the question from the background.
+        if (WidgetStore.confirm(context) && Confirm.needs(kind)) {
+            String[] asked = Confirm.question(kind, action.optString("domain"), action.optString("service"), action.optString("text"), name, label);
+            Intent ask = new Intent(context, ConfirmActivity.class)
+                    .setData(data)
+                    .putExtra(EXTRA_WIDGET, widgetId)
+                    .putExtra(EXTRA_ACTION, action.toString())
+                    .putExtra(ConfirmActivity.EXTRA_QUESTION, asked[0])
+                    .putExtra(ConfirmActivity.EXTRA_BUTTON, asked[1])
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            return PendingIntent.getActivity(context, widgetId, ask, flags);
+        }
+        return PendingIntent.getBroadcast(context, widgetId, tapIntent(context, data, widgetId, action.toString()), flags);
     }
 }

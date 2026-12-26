@@ -152,6 +152,15 @@ public final class WidgetStore {
         prefs(context).edit().putBoolean("live", on).apply();
     }
 
+    /** Whether taps that change something ask first (off unless the person turns it on). */
+    public static boolean confirm(Context context) {
+        return prefs(context).getBoolean("confirm", false);
+    }
+
+    public static void setConfirm(Context context, boolean on) {
+        prefs(context).edit().putBoolean("confirm", on).apply();
+    }
+
     /**
      * Live mode's own counters since they were last cleared: {bytesIn, bytesOut, connectedMs, connects, events,
      * redraws, since}. Bytes are the WebSocket's on the wire, without TLS overhead or the REST refreshes.

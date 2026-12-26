@@ -83,9 +83,11 @@ public class HomeAssistantPlugin extends Plugin {
             return;
         }
         try {
-            SecureStore.set(getContext(), name, value);
-            // The app saved a sign-in: lift an earlier refusal, even for the same long-lived token typed again.
-            if (name.startsWith("tokens.")) SecureStore.remove(getContext(), "signedout." + name.substring("tokens.".length()));
+            synchronized (HaRest.TOKENS) {
+                SecureStore.set(getContext(), name, value);
+                // The app saved a sign-in: lift an earlier refusal, even for the same long-lived token typed again.
+                if (name.startsWith("tokens.")) SecureStore.remove(getContext(), "signedout." + name.substring("tokens.".length()));
+            }
             call.resolve();
         } catch (Exception e) {
             call.reject("Could not store securely: " + e.getMessage());
@@ -103,7 +105,11 @@ public class HomeAssistantPlugin extends Plugin {
     @PluginMethod
     public void secureRemove(PluginCall call) {
         String name = call.getString("key");
-        if (name != null) SecureStore.remove(getContext(), name);
+        if (name != null) {
+            synchronized (HaRest.TOKENS) {
+                SecureStore.remove(getContext(), name);
+            }
+        }
         call.resolve();
     }
 

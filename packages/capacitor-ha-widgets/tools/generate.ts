@@ -199,6 +199,15 @@ write(
             </intent-filter>
         </activity>
 
+        <!-- "Ask before acting": the one question a tap shows first, over whatever is on screen. -->
+        <activity
+            android:name="dev.mosaichome.hawidgets.ConfirmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <receiver android:name="dev.mosaichome.hawidgets.ActionReceiver" android:exported="false" />
         <receiver android:name="dev.mosaichome.hawidgets.PinnedReceiver" android:exported="false" />
         <receiver android:name="dev.mosaichome.hawidgets.BootReceiver" android:exported="false">

@@ -1,6 +1,6 @@
 {
   "name": "@mosaic-home/ha-java",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Plain Java for Android apps that talk to Home Assistant, with or without Capacitor: a WebSocket client, which addresses may get the token, when a sign-in is gone.",
   "license": "Apache-2.0",
   "keywords": [

@@ -67,7 +67,8 @@ export type Need =
  * What a `template` need gets: the rendered text, or Home Assistant's error. Over the WebSocket the text comes with
  * what the template listens to.
  */
-export type TemplateResult = { text: string; listeners?: TemplateListeners } | { error: string };
+/** `failed`: the error is Home Assistant failing the request, not the template; trying again may work. */
+export type TemplateResult = { text: string; listeners?: TemplateListeners } | { error: string; failed?: boolean };
 
 /** The assistant's answer an `answer` need gets. */
 export interface Answer {

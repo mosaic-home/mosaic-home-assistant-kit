@@ -160,6 +160,29 @@ public class HomeWidgetsPlugin extends Plugin {
         call.resolve(liveState());
     }
 
+    private JSObject confirmState() {
+        JSObject out = new JSObject();
+        out.put("on", WidgetStore.confirm(getContext()));
+        return out;
+    }
+
+    /** {on}: whether taps that change something ask first. */
+    @PluginMethod
+    public void getConfirm(PluginCall call) {
+        call.resolve(confirmState());
+    }
+
+    /** {on}: turns "ask before acting" on or off. Every widget is redrawn, as its taps follow the setting. */
+    @PluginMethod
+    public void setConfirm(PluginCall call) {
+        WidgetStore.setConfirm(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)));
+        android.content.Context context = getContext().getApplicationContext();
+        Refresher.EXECUTOR.execute(() -> {
+            for (int id : Refresher.placedIds(context)) Refresher.redraw(context, id, null);
+            call.resolve(confirmState());
+        });
+    }
+
     /**
      * {entityIds}: the app's own live connection saw these entities change; widgets showing them redraw. Ignored
      * while live mode's connection is up (it saw the same changes). Resolves with {redrawn}.

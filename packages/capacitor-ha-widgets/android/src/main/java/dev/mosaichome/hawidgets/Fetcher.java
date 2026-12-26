@@ -100,7 +100,10 @@ final class Fetcher {
                         // Rendered by Home Assistant exactly as written; its error is shown on the widget.
                         HaRest.Rendered rendered = HaRest.renderTemplate(session, need.getString("template"));
                         JSONObject result = new JSONObject();
-                        if (rendered.error != null) result.put("error", rendered.error);
+                        if (rendered.error != null) {
+                            result.put("error", rendered.error);
+                            if (rendered.failed) result.put("failed", true);
+                        }
                         else result.put("text", rendered.text);
                         responses.put(need.getString("id"), result);
                         break;

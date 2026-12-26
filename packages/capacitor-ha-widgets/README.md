@@ -52,6 +52,10 @@ await homeWidgets.statesChanged(['light.kitchen']);
 // Opt-in "live while the screen is on": a foreground service keeps one WebSocket to Home Assistant while the
 // screen is on, with a silent notification (asks for the notification permission on Android 13+).
 const live = await homeWidgets.setLive(true);
+
+// Opt-in "ask before acting", off by default: a tap that changes something (a service call or a question to the
+// assistant) first shows one question with Cancel. The same for every entity and widget.
+await homeWidgets.setConfirm(true);
 ```
 
 Live mode adds a foreground service of type `specialUse` and the `FOREGROUND_SERVICE`,

@@ -217,6 +217,11 @@ const FACE_NAME = '_face_name';
 const FACE_PICTURE = '_face_picture';
 const FACE_HOME = '_face_home';
 const ENTITY_STATE = '_entity_state';
+/**
+ * Leads the wrapped template's output so Home Assistant keeps it as text. Without it Home Assistant reads the
+ * JSON back into a value, and a `tojson` escape pair (an emoji) becomes two lone halves it can't send.
+ */
+export const WRAP_PREFIX = 'mosaic:';
 
 /**
  * The blocks as ONE template that renders them all as a JSON object, block id to text (trimmed), plus the face's
@@ -246,7 +251,7 @@ export function wrapBlocks(config: WidgetConfig, only?: readonly BlockId[]): Wra
     fields.push(`'${FACE_NAME}': state_attr(mw_face_id, 'friendly_name')`, `'${FACE_PICTURE}': state_attr(mw_face_id, 'entity_picture')`, `'${FACE_HOME}': is_state(mw_face_id, 'home')`);
   }
   if (variable && option<string>(config, 'tap', 'refresh') === 'action') fields.push(`'${ENTITY_STATE}': states(${variable.name})`);
-  lines.push(`{{ { ${fields.join(', ')} } | tojson }}`);
+  lines.push(`${WRAP_PREFIX}{{ { ${fields.join(', ')} } | tojson }}`);
   return { template: lines.join('\n'), ranges };
 }
 
@@ -282,7 +287,7 @@ export function errorBlock(error: string, ranges: readonly BlockRange[]): BlockI
 /** The rendered blocks, block id to text; null when the answer isn't the JSON object the wrapper makes. */
 export function parseBlocks(text: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(text);
+    const parsed: unknown = JSON.parse(text.startsWith(WRAP_PREFIX) ? text.slice(WRAP_PREFIX.length) : text);
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
   } catch {
     return null;
@@ -477,6 +482,11 @@ export const template: WidgetType = {
     if (!wrapped) return { ...fallback, status: 'missing', tone: 'neutral', tap: { kind: 'open-app' }, message: 'Add a block' };
     const result = data.responses?.blocks as TemplateResult | undefined;
     if (!result) return { ...fallback, status: 'unavailable', tone: 'unavailable', message: "Can't reach Home Assistant" };
+    if ('error' in result && result.failed) {
+      // Home Assistant failed, not the template: say so, show its words, and a tap tries again.
+      const message = result.error.trim() || "Home Assistant couldn't answer";
+      return { ...fallback, title: 'Home Assistant error', icon: 'alert-circle-outline', status: 'unavailable', tone: 'warning', value: '!', detail: message, message, tap: { kind: 'refresh' } };
+    }
     if ('error' in result) {
       const error = cleanError(result.error);
       const block = errorBlock(error, wrapped.ranges);

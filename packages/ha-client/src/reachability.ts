@@ -142,6 +142,33 @@ export function isUnencryptedRemote(url: string): boolean {
   return /^(http|ws):\/\//i.test(url) && describeUrl(url) !== 'home';
 }
 
+/**
+ * The addresses in `urls` that are unencrypted outside the home network (see {@link isUnencryptedRemote}), as
+ * given, each once: the one typed at sign-in first, then the external, internal and cloud ones. Text that is no
+ * address is left out.
+ */
+export function unencryptedRemoteUrls(urls: Partial<Record<UrlKind, string | null>>): string[] {
+  const out: string[] = [];
+  for (const kind of ['setup', 'external', 'internal', 'cloud'] as const) {
+    const url = urls[kind];
+    if (url && !out.includes(url) && httpsVersion(url) && isUnencryptedRemote(url)) out.push(url);
+  }
+  return out;
+}
+
+/**
+ * The same host and port over https, without path, query or user info. A default port stays the default
+ * (80 becomes 443). Empty when `url` is not an http, https, ws or wss address.
+ */
+export function httpsVersion(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return /^(https?|wss?):$/.test(parsed.protocol) && parsed.host ? `https://${parsed.host}` : '';
+  } catch {
+    return '';
+  }
+}
+
 export function describeUrl(url: string): 'home' | 'nabu-casa' | 'remote' {
   if (isLocalUrl(url)) return 'home';
   return isNabuCasaUrl(url) ? 'nabu-casa' : 'remote';

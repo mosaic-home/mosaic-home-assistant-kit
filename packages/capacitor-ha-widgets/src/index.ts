@@ -117,6 +117,8 @@ interface HomeWidgetsPlugin {
   takeOpenRequest(): Promise<{ widgetId?: number | null; target?: string }>;
   getLive(): Promise<LiveState>;
   setLive(options: { on: boolean; clearStats?: boolean }): Promise<LiveState>;
+  getConfirm(): Promise<{ on: boolean }>;
+  setConfirm(options: { on: boolean }): Promise<{ on: boolean }>;
   statesChanged(options: { entityIds: string[] }): Promise<{ redrawn: number }>;
   addListener(event: 'changed', listener: () => void): Promise<PluginListenerHandle>;
   addListener(event: 'open', listener: (event: { widgetId?: number; target?: string }) => void): Promise<PluginListenerHandle>;
@@ -203,6 +205,14 @@ export const homeWidgets = {
    */
   async setLive(on: boolean, options: { clearStats?: boolean } = {}): Promise<LiveState> {
     return native ? plugin.setLive({ on, ...options }) : LIVE_OFF;
+  },
+  /** "Ask before acting": whether taps that change something ask first. Off unless turned on. */
+  async getConfirm(): Promise<boolean> {
+    return native ? (await plugin.getConfirm()).on : false;
+  },
+  /** Turns "ask before acting" on or off; every widget is redrawn to follow it. */
+  async setConfirm(on: boolean): Promise<void> {
+    if (native) await plugin.setConfirm({ on });
   },
   /**
    * Entities the app's own live connection saw change: home-screen widgets showing them redraw (left to live

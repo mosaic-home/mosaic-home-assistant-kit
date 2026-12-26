@@ -1,0 +1,22 @@
+# kind|domain|service|assist text|name|button label|question|confirm button ("-": no question). confirm.ts and Confirm.java must both give these.
+service|light|turn_on||Desk lamp||Turn on Desk lamp?|Turn on
+service|switch|turn_off||Desk plug||Turn off Desk plug?|Turn off
+service|homeassistant|toggle||Desk plug||Switch Desk plug?|Switch
+service|cover|open_cover||Blind||Open Blind?|Open
+service|valve|open_valve||Tap||Open Tap?|Open
+service|lock|open||Door||Open Door?|Open
+service|cover|close_cover||Blind||Close Blind?|Close
+service|valve|close_valve||Tap||Close Tap?|Close
+service|media_player|media_play||Speaker||Play Speaker?|Play
+service|media_player|media_pause||Speaker||Pause Speaker?|Pause
+service|media_player|media_play_pause||Speaker||Play or pause Speaker?|Play or pause
+service|input_button|press||Bell||Press Bell?|Press
+service|scene|turn_on||Reading||Activate Reading?|Activate
+service|script|turn_on||Goodnight||Run Goodnight?|Run
+service|automation|trigger||Goodnight||Run Goodnight?|Run
+service|vacuum|return_to_base||Robot||Return to base Robot?|Return to base
+service|climate|set_temperature||Hall|Warmer|Warmer Hall?|Warmer
+service|light|turn_off||||Turn off?|Turn off
+assist|||Which lights are on?|Ask||Ask Assist: "Which lights are on?"?|Ask
+refresh||||Desk lamp||-|-
+open-app||||Desk lamp||-|-

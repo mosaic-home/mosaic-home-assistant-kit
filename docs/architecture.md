@@ -151,6 +151,12 @@ action becomes a broadcast to `ActionReceiver`, which:
   shows it;
 - `refresh`: refreshes.
 
+With **"ask before acting"** (`setConfirm`, off by default), a `service` or `assist` tap opens `ConfirmActivity`
+instead: one question with Cancel, and going ahead sends the same broadcast. It is decided as the widget is drawn,
+because a broadcast receiver may not open an activity from the background (Android 10+), so changing the setting
+redraws every widget. `Confirm.java` and `confirm.ts` (for an app's previews) word the question and are checked
+against the same cases (`ha-widgets/test/confirm-cases.txt`). No entity or widget is treated differently.
+
 ### Placing a widget
 
 - **From the launcher.** Each provider names `ConfigureActivity` as its configure step. It is a Capacitor

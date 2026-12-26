@@ -24,6 +24,12 @@ import java.nio.charset.StandardCharsets;
  */
 public final class HaRest {
 
+    /**
+     * Guards the stored sign-ins: a refresh here and the app saving a new sign-in must not overwrite each other.
+     */
+    static final Object TOKENS = new Object();
+
+
     public static final class Failure extends Exception {
         public final boolean signedOut;
 
@@ -232,7 +238,14 @@ public final class HaRest {
             JSONObject fresh = new JSONObject(response.body);
             tokens.put("accessToken", fresh.getString("access_token"));
             tokens.put("expiresAt", System.currentTimeMillis() + fresh.optLong("expires_in", 1800) * 1000);
-            SecureStore.set(context, "tokens." + accountId, tokens.toString());
+            synchronized (TOKENS) {
+                // Stored only if it is still the same sign-in: the app may have saved a new one meanwhile, and that
+                // one wins (writing the old refresh token back would undo it).
+                String now = SecureStore.get(context, "tokens." + accountId);
+                if (now != null && refresh.equals(new JSONObject(now).optString("refreshToken", ""))) {
+                    SecureStore.set(context, "tokens." + accountId, tokens.toString());
+                }
+            }
             return fresh.getString("access_token");
         } catch (Exception e) {
             throw new Failure("Home Assistant sent something unexpected", false);
@@ -299,14 +312,19 @@ public final class HaRest {
         }
     }
 
-    /** A rendered template: the text, or Home Assistant's error message for a template it can't render. */
+    /**
+     * A rendered template: the text, or Home Assistant's error message, with {@link #failed} when the error is
+     * Home Assistant failing the request rather than the template being wrong.
+     */
     public static final class Rendered {
         public final String text;
         public final String error;
+        public final boolean failed;
 
-        Rendered(String text, String error) {
+        Rendered(String text, String error, boolean failed) {
             this.text = text;
             this.error = error;
+            this.failed = failed;
         }
     }
 
@@ -344,9 +362,11 @@ public final class HaRest {
                             result == null || result == JSONObject.NULL ? null : result.toString());
                     switch (reply.kind) {
                         case TEXT:
-                            return new Rendered(reply.text, null);
+                            return new Rendered(reply.text, null, false);
                         case ERROR:
-                            return new Rendered(null, reply.text);
+                            return new Rendered(null, reply.text, false);
+                        case FAILED:
+                            return new Rendered(null, reply.text, true);
                         case UNAUTHORIZED:
                             throw new AuthRetry.Unauthorized();
                         default:

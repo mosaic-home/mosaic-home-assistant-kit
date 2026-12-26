@@ -17,6 +17,8 @@ public final class TemplateReply {
         TEXT,
         /** {@link #text} is Home Assistant's error for this template. */
         ERROR,
+        /** {@link #text} is Home Assistant's error for the request itself, not for the template: worth trying again. */
+        FAILED,
         /** Home Assistant refused the token. */
         UNAUTHORIZED,
     }
@@ -42,7 +44,9 @@ public final class TemplateReply {
         if ("result".equals(type)) {
             if (success) return WAIT;
             if ("unauthorized".equals(errorCode)) return new TemplateReply(Kind.UNAUTHORIZED, null);
-            return new TemplateReply(Kind.ERROR, errorMessage == null || errorMessage.isEmpty() ? "Template error" : errorMessage);
+            String text = errorMessage == null || errorMessage.isEmpty() ? "Template error" : errorMessage;
+            // Only "template_error" is about the template; any other code is Home Assistant failing the request.
+            return new TemplateReply("template_error".equals(errorCode) ? Kind.ERROR : Kind.FAILED, text);
         }
         if (!"event".equals(type)) return WAIT;
         if (eventError != null) {
